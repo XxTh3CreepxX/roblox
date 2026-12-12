@@ -1,13 +1,30 @@
--- Prototipo: un garage, un'auto sporca, lavaggio con clic o tocco, monete.
--- Il lavaggio è condiviso: tutti i giocatori del server lavano la stessa auto.
+-- Prototipo: garage, lavaggio condiviso, ciclo giorno e notte, regole notturne.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local PlayerData = require(script.Parent.PlayerData)
 local Garage = require(script.Parent.Garage)
+local DayNight = require(script.Parent.DayNight)
+local NightRules = require(script.Parent.NightRules)
+
+-- Messaggi dal server ai client: il server manda solo la chiave del testo.
+local remotes = Instance.new("Folder")
+remotes.Name = "Remotes"
+local notifyRemote = Instance.new("RemoteEvent")
+notifyRemote.Name = "Notify"
+notifyRemote.Parent = remotes
+remotes.Parent = ReplicatedStorage
+
+local function notify(target: Player?, key: string)
+	if target then
+		notifyRemote:FireClient(target, key)
+	else
+		notifyRemote:FireAllClients(key)
+	end
+end
+NightRules.init(notify)
 
 local spawnCar = Garage.setup()
-
 local lastHit: { [Player]: number } = {}
 
 Players.PlayerAdded:Connect(function(player)
@@ -33,8 +50,36 @@ local function updateDirtLook(car: Model, dirtLeft: number)
 	body.Material = if dirtiness > 0.5 then Enum.Material.Sand else Enum.Material.SmoothPlastic
 end
 
-local function newCar()
-	local car = spawnCar(Config.CAR_DIRTY_COLOR)
+-- Controlli comuni a ogni clic: rispetto del buio, giocatore mandato a casa, autoclicker.
+local function acceptClick(player: Player): boolean
+	if NightRules.areLightsOff() then
+		NightRules.catchInDark(player)
+		return false
+	end
+	if not NightRules.canWash(player) then
+		return false
+	end
+	local now = os.clock()
+	if lastHit[player] and now - lastHit[player] < Config.WASH_COOLDOWN then
+		return false
+	end
+	lastHit[player] = now
+	return true
+end
+
+local newCar
+
+local function finishCar(car: Model)
+	task.delay(Config.NEXT_CAR_DELAY, function()
+		car:Destroy()
+		newCar()
+	end)
+end
+
+newCar = function()
+	local isNight = DayNight.getPhase() == "Night"
+	local hasPlate = not (isNight and math.random() < Config.NO_PLATE_CHANCE)
+	local car = spawnCar(Config.CAR_DIRTY_COLOR, hasPlate)
 	local dirtLeft = Config.DIRT_PER_CAR
 	local done = false
 	updateDirtLook(car, dirtLeft)
@@ -45,15 +90,37 @@ local function newCar()
 	detector.MaxActivationDistance = 32
 	detector.Parent = car:FindFirstChild("Body")
 
+	if not hasPlate then
+		-- Cliente notturno: chi lo lava infrange la regola 1.
+		detector.MouseClick:Connect(function(player: Player)
+			if done or not acceptClick(player) then
+				return
+			end
+			done = true
+			NightRules.strike(player, "strike_plate")
+			finishCar(car)
+		end)
+		-- Se nessuno lo tocca, se ne va e tutti prendono il bonus.
+		task.delay(Config.NO_PLATE_WAIT, function()
+			if done then
+				return
+			end
+			done = true
+			for _, player in Players:GetPlayers() do
+				if NightRules.canWash(player) then
+					PlayerData.addCoins(player, Config.RULE_BONUS)
+				end
+			end
+			notify(nil, "rule_kept_plate")
+			finishCar(car)
+		end)
+		return
+	end
+
 	detector.MouseClick:Connect(function(player: Player)
-		if done then
+		if done or not acceptClick(player) then
 			return
 		end
-		local now = os.clock()
-		if lastHit[player] and now - lastHit[player] < Config.WASH_COOLDOWN then
-			return
-		end
-		lastHit[player] = now
 
 		dirtLeft -= 1
 		PlayerData.addCoins(player, Config.COINS_PER_HIT)
@@ -62,12 +129,20 @@ local function newCar()
 		if dirtLeft <= 0 then
 			done = true
 			PlayerData.addCoins(player, Config.CAR_CLEAN_BONUS)
-			task.delay(Config.NEXT_CAR_DELAY, function()
-				car:Destroy()
-				newCar()
-			end)
+			finishCar(car)
 		end
 	end)
 end
 
+DayNight.Changed:Connect(function(phase: string)
+	if phase == "Night" then
+		NightRules.startNight()
+		notify(nil, "night_start")
+	else
+		NightRules.endNight()
+		notify(nil, "day_start")
+	end
+end)
+
+DayNight.start()
 newCar()

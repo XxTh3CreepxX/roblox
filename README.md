@@ -11,17 +11,30 @@ Struttura per Rojo (collega i file alla Roblox Studio).
 
 Per salvare le monete nei test in Studio, attiva *Game Settings > Security > Enable Studio Access to API Services*. In un luogo non ancora pubblicato i DataStore non funzionano: il gioco parte lo stesso e le monete restano solo in memoria.
 
+Per provare subito la notte senza aspettare 4 minuti, metti `Config.START_AT_NIGHT = true` in `src/shared/Config.luau`.
+
+## Come si gioca (prototipo)
+
+- **Giorno (4 minuti):** clicca o tocca l'auto per lavarla. Monete a ogni colpo e un bonus a chi la finisce.
+- **Notte (6 minuti):** compaiono le regole del turno di notte.
+    1. **Non lavare un'auto senza targa.** Se la lavi perdi monete; se nessuno la tocca per 15 secondi se ne va e tutti prendono un bonus.
+    2. **Se le luci si spengono, resta fermo.** Le luci sfarfallano, poi si spengono per 6 secondi: chi si muove o clicca al buio perde monete.
+- Tre errori in una notte e vieni mandato fuori dal garage fino al mattino.
+
 ## File
 
 - `default.project.json`: mappa delle cartelle su Roblox.
-- `src/shared/Config.luau`: valori di gioco (durate giorno/notte, giocatori per server, sporco, monete, colori).
-- `src/server/Garage.luau`: costruisce dal codice il garage e l'auto. Se in Workspace c'è già un modello `Garage` fatto in Studio, usa quello.
+- `src/shared/Config.luau`: tutti i valori di gioco (durate, sporco, monete, regole notturne).
+- `src/shared/Texts.luau`: testi in italiano e inglese.
+- `src/server/Garage.luau`: costruisce dal codice il garage e l'auto, con o senza targa. Se in Workspace c'è già un modello `Garage` fatto in Studio, usa quello.
 - `src/server/PlayerData.luau`: salvataggio monete con DataStore e classifica (leaderstats).
-- `src/server/Main.server.luau`: lavaggio condiviso tra i giocatori, monete, bonus all'ultimo colpo, nuova auto dopo ogni lavaggio.
-- `src/client/Hint.client.luau`: messaggio di aiuto in italiano o inglese.
+- `src/server/DayNight.luau`: ciclo giorno e notte, luce del mondo e timer.
+- `src/server/NightRules.luau`: errori, blackout, giocatori mandati a casa.
+- `src/server/Main.server.luau`: auto, lavaggio, cliente senza targa, collegamento tra le parti.
+- `src/client/UI.client.luau`: aiuto, timer, avvisi e pannello delle regole.
 
 ## Da fare
 
-- Ciclo giorno e notte.
-- Primo cliente notturno con due regole.
-- Effetto acqua e schiuma durante il lavaggio, suoni.
+- Altri clienti notturni e nuove regole.
+- Effetto acqua e schiuma durante il lavaggio, suoni e musica notturna.
+- Negozio di upgrade con le monete.

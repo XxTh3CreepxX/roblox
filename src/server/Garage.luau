@@ -53,7 +53,7 @@ local function buildGarage(): Model
 	return garage
 end
 
-local function buildCar(position: Vector3, color: Color3): Model
+local function buildCar(position: Vector3, color: Color3, hasPlate: boolean): Model
 	local car = Instance.new("Model")
 	car.Name = "Car"
 
@@ -64,21 +64,41 @@ local function buildCar(position: Vector3, color: Color3): Model
 		part({ Name = "Wheel", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1, 2.4, 2.4), Position = position + offset, Color = Color3.fromRGB(25, 25, 25) }, car)
 	end
 
+	-- Targhe davanti e dietro. L'auto senza targa è il cliente notturno da non lavare.
+	if hasPlate then
+		local plateText = string.format("MCW %03d", math.random(0, 999))
+		for _, info in { { z = 7.05, face = Enum.NormalId.Front }, { z = -7.05, face = Enum.NormalId.Back } } do
+			local plate = part({ Name = "Plate", Size = Vector3.new(2.6, 0.8, 0.1), Position = position + Vector3.new(0, 1.6, info.z), Color = Color3.new(1, 1, 1) }, car)
+			local gui = Instance.new("SurfaceGui")
+			gui.Face = info.face
+			gui.Parent = plate
+			local label = Instance.new("TextLabel")
+			label.Size = UDim2.fromScale(1, 1)
+			label.BackgroundTransparency = 1
+			label.Text = plateText
+			label.TextScaled = true
+			label.Font = Enum.Font.GothamBold
+			label.TextColor3 = Color3.new(0, 0, 0)
+			label.Parent = gui
+		end
+	end
+
+	car:SetAttribute("HasPlate", hasPlate)
 	car.PrimaryPart = body
 	return car
 end
 
 -- Crea il garage (se non esiste già un modello "Garage" fatto in Studio)
--- e restituisce una funzione che genera una nuova auto sporca.
-function Garage.setup(): ((Color3) -> Model)
+-- e restituisce una funzione che genera una nuova auto sporca, con o senza targa.
+function Garage.setup(): ((Color3, boolean) -> Model)
 	if not Workspace:FindFirstChild("Garage") then
 		buildGarage()
 	end
 
 	local spawnPosition = Vector3.new(0, 0.5, 0)
 
-	return function(color: Color3): Model
-		local car = buildCar(spawnPosition, color)
+	return function(color: Color3, hasPlate: boolean): Model
+		local car = buildCar(spawnPosition, color, hasPlate)
 		car.Parent = Workspace
 		return car
 	end
