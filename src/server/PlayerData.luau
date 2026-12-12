@@ -41,6 +41,7 @@ end
 function PlayerData.load(player: Player)
 	if not store then
 		cache[player] = table.clone(DEFAULT)
+		syncLeaderstats(player)
 		return
 	end
 	local ok, data = pcall(function()
