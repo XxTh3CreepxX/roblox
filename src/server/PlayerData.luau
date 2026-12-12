@@ -9,6 +9,27 @@ local PlayerData = {}
 
 local DEFAULT = { coins = 0 }
 
+-- Mostra le monete nella classifica in alto a destra (leaderstats).
+local function syncLeaderstats(player: Player)
+	local data = cache[player]
+	local stats = player:FindFirstChild("leaderstats")
+	if not stats then
+		stats = Instance.new("Folder")
+		stats.Name = "leaderstats"
+		stats.Parent = player
+	end
+	local coins = stats:FindFirstChild("Coins") :: IntValue?
+	if not coins then
+		local value = Instance.new("IntValue")
+		value.Name = "Coins"
+		value.Parent = stats
+		coins = value
+	end
+	if data and coins then
+		coins.Value = data.coins
+	end
+end
+
 function PlayerData.load(player: Player)
 	local ok, data = pcall(function()
 		return store:GetAsync("u_" .. player.UserId)
@@ -18,6 +39,7 @@ function PlayerData.load(player: Player)
 		data = nil
 	end
 	cache[player] = data or table.clone(DEFAULT)
+	syncLeaderstats(player)
 end
 
 function PlayerData.save(player: Player)
@@ -37,6 +59,7 @@ function PlayerData.addCoins(player: Player, amount: number)
 	local data = cache[player]
 	if data then
 		data.coins += amount
+		syncLeaderstats(player)
 	end
 end
 
