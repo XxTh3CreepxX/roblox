@@ -9,7 +9,7 @@ Struttura per Rojo (collega i file alla Roblox Studio).
 3. In Studio apri un luogo vuoto (Baseplate), clicca **Connect** nel plugin Rojo e poi **Play**.
 4. Clicca (o tocca) l'auto per lavarla: le monete compaiono in alto a destra.
 
-Per salvare le monete nei test in Studio, attiva *Game Settings > Security > Enable Studio Access to API Services*.
+Per salvare le monete nei test in Studio, attiva *Game Settings > Security > Enable Studio Access to API Services*. In un luogo non ancora pubblicato i DataStore non funzionano: il gioco parte lo stesso e le monete restano solo in memoria.
 
 ## File
 

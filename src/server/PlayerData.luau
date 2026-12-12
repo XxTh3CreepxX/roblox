@@ -2,7 +2,15 @@
 local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
 
-local store = DataStoreService:GetDataStore("AutolavaggioV1")
+-- In un luogo non pubblicato GetDataStore dà errore: il gioco parte lo stesso
+-- e le monete restano solo in memoria.
+local okStore, store = pcall(function()
+	return DataStoreService:GetDataStore("AutolavaggioV1")
+end)
+if not okStore then
+	warn("DataStore non disponibile (luogo non pubblicato?): monete solo in memoria")
+	store = nil
+end
 local cache = {}
 
 local PlayerData = {}
@@ -31,6 +39,11 @@ local function syncLeaderstats(player: Player)
 end
 
 function PlayerData.load(player: Player)
+	if not store then
+		cache[player] = table.clone(DEFAULT)
+		syncLeaderstats(player)
+		return
+	end
 	local ok, data = pcall(function()
 		return store:GetAsync("u_" .. player.UserId)
 	end)
@@ -44,7 +57,7 @@ end
 
 function PlayerData.save(player: Player)
 	local data = cache[player]
-	if not data then
+	if not data or not store then
 		return
 	end
 	local ok, err = pcall(function()
