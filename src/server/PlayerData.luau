@@ -1,0 +1,58 @@
+-- Salvataggio dati del giocatore (monete). Versione prototipo.
+local DataStoreService = game:GetService("DataStoreService")
+local Players = game:GetService("Players")
+
+local store = DataStoreService:GetDataStore("AutolavaggioV1")
+local cache = {}
+
+local PlayerData = {}
+
+local DEFAULT = { coins = 0 }
+
+function PlayerData.load(player: Player)
+	local ok, data = pcall(function()
+		return store:GetAsync("u_" .. player.UserId)
+	end)
+	if not ok then
+		warn("Caricamento fallito per " .. player.Name .. ": " .. tostring(data))
+		data = nil
+	end
+	cache[player] = data or table.clone(DEFAULT)
+end
+
+function PlayerData.save(player: Player)
+	local data = cache[player]
+	if not data then
+		return
+	end
+	local ok, err = pcall(function()
+		store:SetAsync("u_" .. player.UserId, data)
+	end)
+	if not ok then
+		warn("Salvataggio fallito per " .. player.Name .. ": " .. tostring(err))
+	end
+end
+
+function PlayerData.addCoins(player: Player, amount: number)
+	local data = cache[player]
+	if data then
+		data.coins += amount
+	end
+end
+
+function PlayerData.get(player: Player)
+	return cache[player]
+end
+
+Players.PlayerRemoving:Connect(function(player)
+	PlayerData.save(player)
+	cache[player] = nil
+end)
+
+game:BindToClose(function()
+	for _, player in Players:GetPlayers() do
+		PlayerData.save(player)
+	end
+end)
+
+return PlayerData
