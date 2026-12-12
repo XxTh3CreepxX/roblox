@@ -76,6 +76,15 @@ function PlayerData.addCoins(player: Player, amount: number)
 	end
 end
 
+-- Toglie monete senza mai scendere sotto zero.
+function PlayerData.removeCoins(player: Player, amount: number)
+	local data = cache[player]
+	if data then
+		data.coins = math.max(0, data.coins - amount)
+		syncLeaderstats(player)
+	end
+end
+
 function PlayerData.get(player: Player)
 	return cache[player]
 end
