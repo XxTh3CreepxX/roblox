@@ -1,7 +1,7 @@
 -- Prototipo: clic sull'auto per lavarla.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local washRemote = ReplicatedStorage.Remotes.Wash
+local washRemote = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Wash")
 
 local player = Players.LocalPlayer
 local mouse = player:GetMouse()
