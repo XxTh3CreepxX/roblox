@@ -1,6 +1,8 @@
 -- Salvataggio dati del giocatore (monete). Versione prototipo.
 local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Upgrades = require(ReplicatedStorage.Shared.Upgrades)
 
 -- In un luogo non pubblicato GetDataStore dà errore: il gioco parte lo stesso
 -- e le monete restano solo in memoria.
@@ -15,7 +17,9 @@ local cache = {}
 
 local PlayerData = {}
 
-local DEFAULT = { coins = 0 }
+local function newData()
+	return { coins = 0, upgrades = {} }
+end
 
 -- Mostra le monete nella classifica in alto a destra (leaderstats).
 local function syncLeaderstats(player: Player)
@@ -38,10 +42,29 @@ local function syncLeaderstats(player: Player)
 	end
 end
 
+-- I livelli degli upgrade diventano attributi del giocatore, così il negozio
+-- sul client li mostra senza chiedere nulla al server.
+local function syncUpgrades(player: Player)
+	local data = cache[player]
+	if not data then
+		return
+	end
+	for _, upgrade in Upgrades.list do
+		player:SetAttribute(Upgrades.attribute(upgrade.id), data.upgrades[upgrade.id] or 0)
+	end
+end
+
+local function finishLoad(player: Player, data)
+	data = data or newData()
+	data.upgrades = data.upgrades or {} -- salvataggi fatti prima del negozio
+	cache[player] = data
+	syncLeaderstats(player)
+	syncUpgrades(player)
+end
+
 function PlayerData.load(player: Player)
 	if not store then
-		cache[player] = table.clone(DEFAULT)
-		syncLeaderstats(player)
+		finishLoad(player, nil)
 		return
 	end
 	local ok, data = pcall(function()
@@ -51,8 +74,7 @@ function PlayerData.load(player: Player)
 		warn("Caricamento fallito per " .. player.Name .. ": " .. tostring(data))
 		data = nil
 	end
-	cache[player] = data or table.clone(DEFAULT)
-	syncLeaderstats(player)
+	finishLoad(player, data)
 end
 
 function PlayerData.save(player: Player)
@@ -83,6 +105,33 @@ function PlayerData.removeCoins(player: Player, amount: number)
 		data.coins = math.max(0, data.coins - amount)
 		syncLeaderstats(player)
 	end
+end
+
+function PlayerData.getUpgrade(player: Player, id: string): number
+	local data = cache[player]
+	return if data then data.upgrades[id] or 0 else 0
+end
+
+-- Compra il livello successivo di un upgrade. Tutto il controllo è qui sul server:
+-- il client chiede soltanto. Restituisce true se l'acquisto è andato a buon fine.
+function PlayerData.buyUpgrade(player: Player, id: string): (boolean, string)
+	local data = cache[player]
+	if not data or not Upgrades.byId[id] then
+		return false, "shop_error"
+	end
+	local level = data.upgrades[id] or 0
+	local price = Upgrades.nextPrice(id, level)
+	if not price then
+		return false, "shop_maxed"
+	end
+	if data.coins < price then
+		return false, "shop_no_coins"
+	end
+	data.coins -= price
+	data.upgrades[id] = level + 1
+	syncLeaderstats(player)
+	syncUpgrades(player)
+	return true, "shop_bought"
 end
 
 function PlayerData.get(player: Player)

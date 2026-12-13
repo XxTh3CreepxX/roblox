@@ -3,6 +3,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Shared.Config)
+local Upgrades = require(ReplicatedStorage.Shared.Upgrades)
 local PlayerData = require(script.Parent.PlayerData)
 
 local NightRules = {}
@@ -48,7 +49,7 @@ function NightRules.strike(player: Player, reasonKey: string)
 		return
 	end
 	strikes[player] = (strikes[player] or 0) + 1
-	PlayerData.removeCoins(player, Config.STRIKE_PENALTY)
+	PlayerData.removeCoins(player, Upgrades.strikePenalty(Config.STRIKE_PENALTY, PlayerData.getUpgrade(player, "charm")))
 	notify(player, reasonKey)
 
 	if strikes[player] >= Config.MAX_STRIKES then

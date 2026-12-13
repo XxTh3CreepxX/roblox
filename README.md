@@ -20,21 +20,27 @@ Per provare subito la notte senza aspettare 4 minuti, metti `Config.START_AT_NIG
     1. **Non lavare un'auto senza targa.** Se la lavi perdi monete; se nessuno la tocca per 15 secondi se ne va e tutti prendono un bonus.
     2. **Se le luci si spengono, resta fermo.** Le luci sfarfallano, poi si spengono per 6 secondi: chi si muove o clicca al buio perde monete.
 - Tre errori in una notte e vieni mandato fuori dal garage fino al mattino.
+- **Negozio:** il pulsante *Negozio* a sinistra apre gli upgrade da comprare con le monete:
+    - **Spugna potente** (4 livelli): ogni colpo toglie più sporco e dà più monete.
+    - **Mance** (3 livelli): +5 monete di bonus per livello quando finisci un'auto.
+    - **Portafortuna** (3 livelli): −3 monete di penalità per livello quando infrangi una regola.
+  I livelli si salvano con le monete. Prezzi ed effetti sono in `src/shared/Upgrades.luau`.
 
 ## File
 
 - `default.project.json`: mappa delle cartelle su Roblox.
 - `src/shared/Config.luau`: tutti i valori di gioco (durate, sporco, monete, regole notturne).
 - `src/shared/Texts.luau`: testi in italiano e inglese.
+- `src/shared/Upgrades.luau`: upgrade del negozio, prezzi ed effetti.
 - `src/server/Garage.luau`: costruisce dal codice il garage e l'auto, con o senza targa. Se in Workspace c'è già un modello `Garage` fatto in Studio, usa quello.
 - `src/server/PlayerData.luau`: salvataggio monete con DataStore e classifica (leaderstats).
 - `src/server/DayNight.luau`: ciclo giorno e notte, luce del mondo e timer.
 - `src/server/NightRules.luau`: errori, blackout, giocatori mandati a casa.
 - `src/server/Main.server.luau`: auto, lavaggio, cliente senza targa, collegamento tra le parti.
 - `src/client/UI.client.luau`: aiuto, timer, avvisi e pannello delle regole.
+- `src/client/Shop.client.luau`: pulsante e pannello del negozio.
 
 ## Da fare
 
 - Altri clienti notturni e nuove regole.
 - Effetto acqua e schiuma durante il lavaggio, suoni e musica notturna.
-- Negozio di upgrade con le monete.

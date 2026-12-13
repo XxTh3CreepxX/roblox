@@ -2,6 +2,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
+local Upgrades = require(ReplicatedStorage.Shared.Upgrades)
 local PlayerData = require(script.Parent.PlayerData)
 local Garage = require(script.Parent.Garage)
 local DayNight = require(script.Parent.DayNight)
@@ -13,7 +14,18 @@ remotes.Name = "Remotes"
 local notifyRemote = Instance.new("RemoteEvent")
 notifyRemote.Name = "Notify"
 notifyRemote.Parent = remotes
+-- Negozio: il client chiede di comprare un upgrade, il server decide.
+local buyRemote = Instance.new("RemoteFunction")
+buyRemote.Name = "BuyUpgrade"
+buyRemote.Parent = remotes
 remotes.Parent = ReplicatedStorage
+
+buyRemote.OnServerInvoke = function(player: Player, id: unknown)
+	if typeof(id) ~= "string" then
+		return false, "shop_error"
+	end
+	return PlayerData.buyUpgrade(player, id)
+end
 
 local function notify(target: Player?, key: string)
 	if target then
@@ -122,13 +134,15 @@ newCar = function()
 			return
 		end
 
-		dirtLeft -= 1
-		PlayerData.addCoins(player, Config.COINS_PER_HIT)
+		-- Con la Spugna potente un colpo vale di più, ma mai oltre lo sporco rimasto.
+		local power = math.min(Upgrades.washPower(PlayerData.getUpgrade(player, "sponge")), dirtLeft)
+		dirtLeft -= power
+		PlayerData.addCoins(player, Config.COINS_PER_HIT * power)
 		updateDirtLook(car, dirtLeft)
 
 		if dirtLeft <= 0 then
 			done = true
-			PlayerData.addCoins(player, Config.CAR_CLEAN_BONUS)
+			PlayerData.addCoins(player, Upgrades.cleanBonus(Config.CAR_CLEAN_BONUS, PlayerData.getUpgrade(player, "tips")))
 			finishCar(car)
 		end
 	end)
