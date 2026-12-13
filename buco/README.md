@@ -1,6 +1,6 @@
 # Riempi il Buco Senza Fondo (Fill the Bottomless Hole): prototipo
 
-Secondo gioco nel repo. L'Autolavaggio di Mezzanotte resta nella cartella principale, intatto: questo prototipo vive tutto in `buco/`.
+Questo prototipo vive tutto in `buco/`, come progetto Rojo a sé: il codice già presente nella cartella principale non è stato toccato.
 
 ## Come provarlo in Studio
 
