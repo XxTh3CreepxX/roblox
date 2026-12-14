@@ -138,6 +138,12 @@ task.spawn(function()
 			if model:GetAttribute("Carrier") then
 				continue
 			end
+			-- Un lancio mancato non resta vicino al buco (sarebbe una scorciatoia): sparisce e ricompare al suo posto.
+			local thrownAt = model:GetAttribute("ThrownAt")
+			if thrownAt and os.clock() - thrownAt > Config.MISSED_THROW_LIFETIME then
+				model:Destroy()
+				continue
+			end
 			local position = primary.Position
 			if position.Y < Config.CREDIT_DEPTH then
 				if insideHole(position) then
