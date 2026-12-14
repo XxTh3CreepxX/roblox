@@ -64,7 +64,8 @@ function Hole.fill(tierIndex: number, player: Player?)
 		end
 		layer += 1
 		depth = math.floor(Config.FIRST_LAYER_METERS * Config.LAYER_GROWTH ^ (layer - 1))
-		left = depth
+		-- I metri in più dell'ultimo oggetto passano al nuovo strato.
+		left = math.max(1, depth + left)
 	end
 	publish()
 end

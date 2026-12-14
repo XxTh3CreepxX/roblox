@@ -53,4 +53,10 @@ Config.VEHICLES = {
 -- Per provare subito i veicoli in Studio: metti per esempio 10000 (solo per i test, poi rimetti 0).
 Config.TEST_START_COINS = 0
 
+-- Solo per i test: parti già con questo veicolo (1 = Mani ... 5 = Gru gigante). 0 = spento.
+Config.TEST_START_VEHICLE = 0
+
+-- Solo per i test: scrive nell'Output di Studio i tempi di ogni giro (andata, ritorno, totale).
+Config.DEBUG_TIMING = false
+
 return Config
