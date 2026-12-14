@@ -60,21 +60,48 @@ local function build(): (Model, BasePart, { [BasePart]: CFrame })
 		local p = part(props, model)
 		offsets[p] = offset
 	end
-	-- Occhi (guardano in avanti, cioè verso -Z)
-	for _, x in { -1.4, 1.4 } do
-		add({ Name = "Occhio", Shape = Enum.PartType.Ball, Size = Vector3.new(2, 2, 2), Color = Color3.fromRGB(255, 230, 80), Material = Enum.Material.Neon }, CFrame.new(x, 1, -2.9))
-		add({ Name = "Pupilla", Shape = Enum.PartType.Ball, Size = Vector3.new(0.9, 0.9, 0.9), Color = Color3.fromRGB(10, 10, 10) }, CFrame.new(x, 1, -3.8))
+	-- Pancia più chiara e alone di pelo che luccica.
+	add({ Name = "Pancia", Shape = Enum.PartType.Ball, Size = Vector3.new(4.8, 4.8, 4.8), Color = Color3.fromRGB(110, 76, 150), Material = Enum.Material.Fabric }, CFrame.new(0, -1, -1.5))
+	add({ Name = "Alone", Shape = Enum.PartType.Ball, Size = Vector3.new(7.8, 7.8, 7.8), Color = Color3.fromRGB(150, 90, 255), Material = Enum.Material.ForceField }, CFrame.new())
+	-- Occhioni (guardano in avanti, cioè verso -Z): bianco, iride luminosa, pupilla, riflesso.
+	for _, x in { -1.45, 1.45 } do
+		add({ Name = "Occhio", Shape = Enum.PartType.Ball, Size = Vector3.new(2.5, 2.5, 2.5), Color = Color3.fromRGB(250, 248, 240) }, CFrame.new(x, 1.1, -2.55))
+		add({ Name = "Iride", Shape = Enum.PartType.Ball, Size = Vector3.new(1.6, 1.6, 1.6), Color = Color3.fromRGB(255, 214, 72), Material = Enum.Material.Neon }, CFrame.new(x, 1.1, -3.25))
+		add({ Name = "Pupilla", Shape = Enum.PartType.Ball, Size = Vector3.new(0.8, 0.8, 0.8), Color = Color3.fromRGB(16, 8, 24) }, CFrame.new(x, 1.1, -3.8))
+		add({ Name = "Riflesso", Shape = Enum.PartType.Ball, Size = Vector3.new(0.3, 0.3, 0.3), Color = Color3.new(1, 1, 1), Material = Enum.Material.Neon }, CFrame.new(x + 0.25, 1.4, -4.05))
+		-- Sopracciglio storto: più buffo che cattivo.
+		add({ Name = "Ciglio", Size = Vector3.new(1.6, 0.35, 0.4), Color = Color3.fromRGB(25, 15, 35) }, CFrame.new(x, 2.55, -2.9) * CFrame.Angles(0, 0, math.rad(x * 9)))
 	end
-	-- Bocca larga e storta
-	add({ Name = "Bocca", Size = Vector3.new(3, 0.5, 0.4), Color = Color3.fromRGB(20, 10, 25) }, CFrame.new(0, -1.2, -3.3) * CFrame.Angles(0, 0, math.rad(8)))
-	-- Cornetti
+	-- Bocca larga e storta con due dentini.
+	add({ Name = "Bocca", Size = Vector3.new(3, 0.55, 0.4), Color = Color3.fromRGB(20, 10, 25) }, CFrame.new(0, -1.2, -3.3) * CFrame.Angles(0, 0, math.rad(8)))
+	for _, x in { -0.6, 0.6 } do
+		add({ Name = "Dente", Size = Vector3.new(0.45, 0.5, 0.2), Color = Color3.new(1, 1, 1) }, CFrame.new(x, -1.55 + x * 0.12, -3.45) * CFrame.Angles(0, 0, math.rad(8)))
+	end
+	-- Cornetti lilla con punta luminosa.
 	for _, x in { -1.8, 1.8 } do
 		add({ Name = "Corno", Size = Vector3.new(0.8, 2, 0.8), Color = Color3.fromRGB(200, 170, 230) }, CFrame.new(x, 3.6, 0) * CFrame.Angles(0, 0, math.rad(-x * 10)))
+		add({ Name = "Punta", Shape = Enum.PartType.Ball, Size = Vector3.new(0.7, 0.7, 0.7), Color = Color3.fromRGB(96, 230, 236), Material = Enum.Material.Neon }, CFrame.new(x * 1.1, 4.7, 0))
 	end
-	-- Piedini
+	-- Braccini, piedini e codina.
+	for _, x in { -3.6, 3.6 } do
+		add({ Name = "Braccio", Shape = Enum.PartType.Ball, Size = Vector3.new(1.7, 1.7, 1.7), Color = dark, Material = Enum.Material.Fabric }, CFrame.new(x, -0.8, -0.6))
+	end
 	for _, x in { -1.6, 1.6 } do
 		add({ Name = "Piede", Size = Vector3.new(1.6, 1, 2.2), Color = dark, Material = Enum.Material.Fabric }, CFrame.new(x, -3.6, -0.4))
 	end
+	add({ Name = "Coda", Shape = Enum.PartType.Ball, Size = Vector3.new(1.5, 1.5, 1.5), Color = Color3.fromRGB(150, 90, 255), Material = Enum.Material.Neon }, CFrame.new(0, -1.6, 3.6))
+	-- Ombra di fumo viola ai piedi.
+	local smoke = Instance.new("ParticleEmitter")
+	smoke.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	smoke.Color = ColorSequence.new(Color3.fromRGB(92, 40, 170))
+	smoke.Size = NumberSequence.new(2, 5)
+	smoke.Transparency = NumberSequence.new(0.6, 1)
+	smoke.Lifetime = NumberRange.new(0.8, 1.4)
+	smoke.Rate = 12
+	smoke.Speed = NumberRange.new(1, 3)
+	smoke.SpreadAngle = Vector2.new(180, 20)
+	smoke.LightEmission = 0.3
+	smoke.Parent = body
 	local light = Instance.new("PointLight")
 	light.Color = Color3.fromRGB(255, 220, 90)
 	light.Range = 12

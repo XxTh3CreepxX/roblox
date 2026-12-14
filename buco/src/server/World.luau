@@ -1,11 +1,15 @@
--- Costruisce dal codice la mappa (terreno con il buco al centro), gli oggetti
--- da buttare e i tesori che escono dal buco. Niente modelli esterni: solo parti
--- di Roblox, quindi tutto gratis. Più avanti si possono sostituire con modelli
--- fatti in Studio, tenendo gli stessi attributi.
+-- Mette nel mondo la mappa (Scenery), gli oggetti da buttare e quello che esce dal buco.
+-- I modelli li costruisce Models (solo parti di Roblox, tutto gratis); un modello importato
+-- in ServerStorage.Modelli con lo stesso nome prende il loro posto.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 local Players = game:GetService("Players")
 local Config = require(ReplicatedStorage.Shared.Config)
+local Style = require(ReplicatedStorage.Shared.Style)
+local Models = require(script.Parent.Models)
+local Scenery = require(script.Parent.Scenery)
+
+local C = Style.colors
 
 local World = {}
 
@@ -50,123 +54,38 @@ local function make(className: string, props: { [string]: any }, parent: Instanc
 	return p
 end
 
-local function pick<T>(list: { T }): T
-	return list[math.random(1, #list)]
-end
-
 -- Mappa ------------------------------------------------------------------
 
 function World.buildMap()
-	-- Il Baseplate del modello di Studio coprirebbe il buco: lo togliamo (solo durante il gioco).
-	local baseplate = Workspace:FindFirstChild("Baseplate")
-	if baseplate and baseplate:IsA("BasePart") then
-		baseplate:Destroy()
-	end
-
-	local map = Instance.new("Model")
-	map.Name = "Mappa"
-
-	local H = Config.HOLE_SIZE
-	local M = Config.MAP_SIZE
-	local side = (M - H) / 2
-	local grass = Color3.fromRGB(95, 165, 75)
-
-	-- Quattro lastre di terreno intorno al buco quadrato.
-	local function ground(size: Vector3, position: Vector3)
-		make("Part", { Name = "Terreno", Anchored = true, Size = size, Position = position, Color = grass, Material = Enum.Material.Grass }, map)
-	end
-	ground(Vector3.new(M, 4, side), Vector3.new(0, -2, H / 2 + side / 2))
-	ground(Vector3.new(M, 4, side), Vector3.new(0, -2, -(H / 2 + side / 2)))
-	ground(Vector3.new(side, 4, H), Vector3.new(H / 2 + side / 2, -2, 0))
-	ground(Vector3.new(side, 4, H), Vector3.new(-(H / 2 + side / 2), -2, 0))
-
-	-- Pareti nere che scendono nel vuoto e un bordino giallo basso.
-	local D = Config.HOLE_WALL_DEPTH
-	local black = Color3.fromRGB(15, 12, 10)
-	local yellow = Color3.fromRGB(240, 200, 40)
-	for _, s in { 1, -1 } do
-		make("Part", { Name = "Parete", Anchored = true, Size = Vector3.new(H + 2, D, 1), Position = Vector3.new(0, -D / 2, s * (H / 2 + 0.5)), Color = black, Material = Enum.Material.Slate }, map)
-		make("Part", { Name = "Parete", Anchored = true, Size = Vector3.new(1, D, H), Position = Vector3.new(s * (H / 2 + 0.5), -D / 2, 0), Color = black, Material = Enum.Material.Slate }, map)
-		make("Part", { Name = "Bordo", Anchored = true, Size = Vector3.new(H + 4, 1, 1), Position = Vector3.new(0, 0.5, s * (H / 2 + 1.5)), Color = yellow }, map)
-		make("Part", { Name = "Bordo", Anchored = true, Size = Vector3.new(1, 1, H + 4), Position = Vector3.new(s * (H / 2 + 1.5), 0.5, 0), Color = yellow }, map)
-	end
-
-	-- Contatore gigante sopra il buco (solo numeri, così vale in ogni lingua).
-	local anchor = make("Part", { Name = "Contatore", Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, Transparency = 1, Size = Vector3.one, Position = Vector3.new(0, 28, 0) }, map)
-	local billboard = make("BillboardGui", { Size = UDim2.fromScale(44, 11), LightInfluence = 0, MaxDistance = 2000 }, anchor)
-	local label = make("TextLabel", {
-		Size = UDim2.fromScale(1, 1),
-		BackgroundTransparency = 1,
-		TextScaled = true,
-		Font = Enum.Font.GothamBlack,
-		TextColor3 = Color3.new(1, 1, 1),
-		Text = "",
-	}, billboard)
-	make("UIStroke", { Thickness = 4, Color = Color3.new(0, 0, 0) }, label)
-	World.counterLabel = label
-
-	-- Punto di nascita lontano dal buco.
-	local found = false
-	for _, d in Workspace:GetDescendants() do
-		if d:IsA("SpawnLocation") then
-			d.Anchored = true
-			d.CFrame = CFrame.new(Config.SPAWN_POSITION)
-			found = true
-		end
-	end
-	if not found then
-		make("SpawnLocation", { Anchored = true, Size = Vector3.new(12, 1, 12), Position = Config.SPAWN_POSITION, Duration = 0, Color = Color3.fromRGB(60, 60, 70) }, map)
-	end
-
-	map.Parent = Workspace
+	World.counterLabel = Scenery.build()
 end
+
+-- Una nuvoletta di polvere (o di scintille) per qualche istante in un punto: si vede da tutti.
+local function puff(position: Vector3, color: Color3, amount: number, sparkle: boolean?)
+	local holder = make("Part", { Name = "Sbuffo", Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, Transparency = 1, Size = Vector3.new(2, 1, 2), Position = position }, Workspace)
+	make("ParticleEmitter", {
+		Texture = if sparkle then "rbxasset://textures/particles/sparkles_main.dds" else "rbxasset://textures/particles/smoke_main.dds",
+		Color = ColorSequence.new(color),
+		LightEmission = if sparkle then 1 else 0.1,
+		Size = if sparkle then NumberSequence.new(0.8, 0) else NumberSequence.new(2, 6),
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 1) }),
+		Lifetime = NumberRange.new(0.6, 1.2),
+		Rate = amount,
+		Speed = NumberRange.new(6, 14),
+		SpreadAngle = Vector2.new(180, 180),
+		Drag = 3,
+	}, holder)
+	task.delay(0.15, function()
+		local emitter = holder:FindFirstChildOfClass("ParticleEmitter")
+		if emitter then
+			emitter.Enabled = false
+		end
+	end)
+	task.delay(2, holder.Destroy, holder)
+end
+World.puff = puff
 
 -- Oggetti -----------------------------------------------------------------
--- Ogni costruttore crea le parti intorno all'origine e restituisce la parte principale.
-
-local builders = {}
-
-builders.Rock = function(tier, model)
-	local s = 2.5 + math.random() * 1.5
-	return make("Part", { Name = "Corpo", Size = Vector3.new(s, s * 0.8, s * 1.1), Color = tier.color, Material = tier.material }, model)
-end
-
-builders.Barrel = function(tier, model)
-	local body = make("Part", { Name = "Corpo", Shape = Enum.PartType.Cylinder, Size = Vector3.new(5, 3.5, 3.5), Color = tier.color, Material = tier.material }, model)
-	body.CFrame = CFrame.Angles(0, 0, math.rad(90)) -- in piedi
-	return body
-end
-
-builders.Car = function(tier, model)
-	local colors = { tier.color, Color3.fromRGB(200, 40, 45), Color3.fromRGB(240, 240, 240), Color3.fromRGB(30, 30, 35), Color3.fromRGB(250, 200, 40) }
-	local body = make("Part", { Name = "Corpo", Size = Vector3.new(7, 2.5, 14), Position = Vector3.zero, Color = pick(colors), Material = tier.material }, model)
-	make("Part", { Name = "Cabina", Size = Vector3.new(6, 2.2, 7), Position = Vector3.new(0, 2.35, -1), Color = Color3.fromRGB(40, 50, 60), Material = Enum.Material.Glass, Transparency = 0.3 }, model)
-	for _, offset in { Vector3.new(-3.6, -1.2, 4.5), Vector3.new(3.6, -1.2, 4.5), Vector3.new(-3.6, -1.2, -4.5), Vector3.new(3.6, -1.2, -4.5) } do
-		make("Part", { Name = "Ruota", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1, 2.4, 2.4), Position = offset, Color = Color3.fromRGB(25, 25, 25) }, model)
-	end
-	return body
-end
-
-builders.House = function(tier, model)
-	local walls = { tier.color, Color3.fromRGB(200, 120, 90), Color3.fromRGB(170, 200, 230), Color3.fromRGB(240, 210, 140) }
-	local body = make("Part", { Name = "Corpo", Size = Vector3.new(14, 10, 14), Position = Vector3.zero, Color = pick(walls), Material = tier.material }, model)
-	-- Tetto a due falde: un blocco ruotato di 45 gradi, mezzo dentro i muri.
-	local roof = make("Part", { Name = "Tetto", Size = Vector3.new(15, 9.9, 9.9), Color = Color3.fromRGB(150, 50, 40), Material = Enum.Material.Slate }, model)
-	roof.CFrame = CFrame.new(0, 5, 0) * CFrame.Angles(math.rad(45), 0, 0)
-	make("Part", { Name = "Porta", Size = Vector3.new(3, 5, 0.3), Position = Vector3.new(0, -2.5, -7.1), Color = Color3.fromRGB(90, 55, 30) }, model)
-	for _, x in { -4, 4 } do
-		make("Part", { Name = "Finestra", Size = Vector3.new(2.5, 2.5, 0.3), Position = Vector3.new(x, 1, -7.1), Color = Color3.fromRGB(160, 210, 255), Material = Enum.Material.Glass }, model)
-	end
-	return body
-end
-
-builders.Mountain = function(tier, model)
-	local base = make("Part", { Name = "Corpo", Size = Vector3.new(26, 8, 26), Position = Vector3.zero, Color = tier.color, Material = tier.material }, model)
-	make("Part", { Name = "Roccia", Size = Vector3.new(18, 8, 18), Position = Vector3.new(1, 8, -1), Color = tier.color, Material = tier.material }, model)
-	make("Part", { Name = "Roccia", Size = Vector3.new(10, 6, 10), Position = Vector3.new(-1, 15, 1), Color = tier.color, Material = tier.material }, model)
-	make("Part", { Name = "Neve", Size = Vector3.new(6, 3, 6), Position = Vector3.new(0, 19.5, 0), Color = Color3.new(1, 1, 1), Material = Enum.Material.Snow }, model)
-	return base
-end
 
 local function weldTo(model: Model, primary: BasePart)
 	for _, d in model:GetDescendants() do
@@ -178,19 +97,25 @@ end
 
 function World.spawnObject(index: number): Model
 	local tier = Config.TIERS[index]
-	local model = Instance.new("Model")
+	local model, primary = Models.object(tier)
 	model.Name = tier.id
-	local primary = builders[tier.shape](tier, model)
-	model.PrimaryPart = primary
 	weldTo(model, primary)
 	model:SetAttribute("Tier", index)
 
 	-- Posizione a caso nell'anello di questo tipo di oggetto, appoggiata sul terreno.
 	local boxCFrame, size = model:GetBoundingBox()
 	local lift = primary.Position.Y - boxCFrame.Position.Y
-	local angle = math.random() * 2 * math.pi
-	local radius = tier.minR + math.random() * (tier.maxR - tier.minR)
-	local position = Vector3.new(math.cos(angle) * radius, size.Y / 2 + 0.5 + lift, math.sin(angle) * radius)
+	-- Mai sulla piazzetta di partenza (chiosco compreso).
+	local spawnFlat = Vector3.new(Config.SPAWN_POSITION.X, 0, Config.SPAWN_POSITION.Z)
+	local position = Vector3.zero
+	for _ = 1, 8 do
+		local angle = math.random() * 2 * math.pi
+		local radius = tier.minR + math.random() * (tier.maxR - tier.minR)
+		position = Vector3.new(math.cos(angle) * radius, size.Y / 2 + 0.5 + lift, math.sin(angle) * radius)
+		if (Vector3.new(position.X, 0, position.Z) - spawnFlat).Magnitude > 24 + math.max(size.X, size.Z) / 2 then
+			break
+		end
+	end
 	model:PivotTo(CFrame.new(position) * CFrame.Angles(0, math.random() * 2 * math.pi, 0) * primary.CFrame.Rotation)
 
 	-- ProximityPrompt: funziona con tastiera (E), telefono e controller.
@@ -210,6 +135,7 @@ function World.spawnObject(index: number): Model
 	end)
 
 	model.Parent = objects
+	puff(Vector3.new(position.X, 1, position.Z), C.path, math.clamp(size.X * 8, 40, 300))
 	return model
 end
 
@@ -259,12 +185,11 @@ end
 
 -- Un forziere viene sparato fuori dal buco e atterra sul terreno lì vicino.
 function World.spawnChest()
-	local chest = Instance.new("Model")
+	local chest, box = Models.chest(false)
 	chest.Name = "Tesoro"
-	local box = make("Part", { Name = "Corpo", Size = Vector3.new(4, 3, 3), Color = Color3.fromRGB(120, 75, 35), Material = Enum.Material.Wood }, chest)
-	make("Part", { Name = "Coperchio", Size = Vector3.new(4.2, 0.8, 3.2), Position = Vector3.new(0, 1.9, 0), Color = Color3.fromRGB(255, 200, 40), Material = Enum.Material.Metal }, chest)
-	make("PointLight", { Color = Color3.fromRGB(255, 210, 80), Range = 14, Brightness = 2 }, box)
-	make("Sparkles", { SparkleColor = Color3.fromRGB(255, 220, 90) }, box)
+	make("PointLight", { Color = C.gold, Range = 16, Brightness = 2 }, box)
+	make("Sparkles", { SparkleColor = C.goldLight }, box)
+	make("Highlight", { FillTransparency = 1, OutlineColor = C.goldLight, DepthMode = Enum.HighlightDepthMode.Occluded }, chest)
 	chest.PrimaryPart = box
 	weldTo(chest, box)
 	chest:PivotTo(CFrame.new(0, -30, 0))
@@ -278,6 +203,7 @@ function World.spawnChest()
 		end
 		opened = true
 		World.onChestOpen(player, chest)
+		puff(box.Position, C.gold, 250, true)
 		chest:Destroy()
 	end)
 
@@ -301,17 +227,10 @@ end
 -- Un Reperto luminoso esce dal buco. È personale: chiunque lo tocchi entro RELIC_LIFETIME
 -- secondi ne riceve uno suo (una volta sola per giocatore), poi sparisce.
 function World.spawnRelic()
-	local relic = make("Part", {
-		Name = "Reperto",
-		Shape = Enum.PartType.Ball,
-		Size = Vector3.new(3, 3, 3),
-		Color = Color3.fromRGB(140, 255, 220),
-		Material = Enum.Material.Neon,
-	}, nil)
-	make("PointLight", { Color = Color3.fromRGB(140, 255, 220), Range = 18, Brightness = 3 }, relic)
-	make("Sparkles", { SparkleColor = Color3.fromRGB(200, 255, 240) }, relic)
+	local relic = Models.relic()
+	make("PointLight", { Color = C.ring, Range = 20, Brightness = 3 }, relic)
+	make("Sparkles", { SparkleColor = C.ring }, relic)
 	relic:SetAttribute("Relic", true)
-	relic.CFrame = CFrame.new(0, -30, 0)
 
 	local claimed: { [number]: boolean } = {}
 	relic.Touched:Connect(function(hit: BasePart)
@@ -320,6 +239,7 @@ function World.spawnRelic()
 		if player and not claimed[player.UserId] then
 			claimed[player.UserId] = true
 			World.onRelicTouch(player)
+			puff(relic.Position, C.ring, 200, true)
 		end
 	end)
 
@@ -339,24 +259,50 @@ end
 
 -- Effetti del buco ------------------------------------------------------------
 
--- Scossa visiva sul fondo del buco quando esce qualcosa: un'esplosione che non spinge e non fa danni.
+-- Il buco "sbuffa" prima di un evento: una colonna di nebbia viola e scintille ciano che salgono.
 function World.holeBurst()
-	make("Explosion", {
-		Position = Vector3.new(0, -12, 0),
-		BlastRadius = 20,
-		BlastPressure = 0,
-		DestroyJointRadiusPercent = 0,
-		ExplosionType = Enum.ExplosionType.NoCraters,
-	}, Workspace)
+	local holder = make("Part", { Name = "SbuffoBuco", Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, Transparency = 1, Size = Vector3.new(Config.HOLE_SIZE - 10, 1, Config.HOLE_SIZE - 10), Position = Vector3.new(0, -24, 0) }, Workspace)
+	make("ParticleEmitter", {
+		Texture = "rbxasset://textures/particles/smoke_main.dds",
+		Color = ColorSequence.new(C.abyssGlow, C.ink),
+		LightEmission = 0.3,
+		Size = NumberSequence.new(8, 22),
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.4), NumberSequenceKeypoint.new(1, 1) }),
+		Lifetime = NumberRange.new(1.5, 2.5),
+		Rate = 60,
+		Speed = NumberRange.new(25, 40),
+		SpreadAngle = Vector2.new(15, 15),
+		EmissionDirection = Enum.NormalId.Top,
+		RotSpeed = NumberRange.new(-60, 60),
+	}, holder)
+	make("ParticleEmitter", {
+		Color = ColorSequence.new(C.ring, C.ringDeep),
+		LightEmission = 1,
+		Size = NumberSequence.new(0.9, 0),
+		Lifetime = NumberRange.new(1, 2),
+		Rate = 140,
+		Speed = NumberRange.new(40, 70),
+		SpreadAngle = Vector2.new(20, 20),
+		EmissionDirection = Enum.NormalId.Top,
+		Acceleration = Vector3.new(0, -40, 0),
+	}, holder)
+	task.delay(Config.EVENT_WARNING, function()
+		for _, emitter in holder:GetChildren() do
+			if emitter:IsA("ParticleEmitter") then
+				emitter.Enabled = false
+			end
+		end
+	end)
+	task.delay(Config.EVENT_WARNING + 3, holder.Destroy, holder)
 end
 
 -- Pioggia di monete finte (solo grafica) sopra il buco, per qualche secondo.
 function World.coinRain(seconds: number)
 	local anchor = make("Part", { Name = "PioggiaMonete", Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, Transparency = 1, Size = Vector3.new(60, 1, 60), Position = Vector3.new(0, 45, 0) }, Workspace)
 	make("ParticleEmitter", {
-		Color = ColorSequence.new(Color3.fromRGB(255, 215, 60)),
+		Color = ColorSequence.new(C.gold, C.goldLight),
 		LightEmission = 0.6,
-		Size = NumberSequence.new(1.2),
+		Size = NumberSequence.new(1.4),
 		Rate = 120,
 		Lifetime = NumberRange.new(2, 3),
 		Speed = NumberRange.new(10, 20),
@@ -379,11 +325,9 @@ end
 -- Un forziere d'oro esce dal buco, con un fascio di luce visibile da tutta la mappa.
 -- Lo prende il primo che lo tocca; se nessuno lo tocca sparisce dopo GOLD_LIFETIME secondi.
 function World.spawnGold()
-	local gold = Instance.new("Model")
+	local gold, box = Models.chest(true)
 	gold.Name = "GettoneOro"
-	local gilded = Color3.fromRGB(255, 200, 40)
-	local box = make("Part", { Name = "Corpo", Size = Vector3.new(5, 3.5, 3.5), Color = gilded, Material = Enum.Material.Foil, Reflectance = 0.3 }, gold)
-	make("Part", { Name = "Coperchio", Size = Vector3.new(5.2, 1, 3.7), Position = Vector3.new(0, 2.2, 0), Color = Color3.fromRGB(255, 235, 120), Material = Enum.Material.Neon }, gold)
+	local gilded = C.gold
 	-- Fascio di luce: un cilindro alto e semitrasparente, fermo (ancorato), che segue il forziere.
 	local beam = make("Part", {
 		Name = "FascioGettone",

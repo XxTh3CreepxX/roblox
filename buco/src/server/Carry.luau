@@ -50,6 +50,39 @@ local function placeCenter(model: Model, target: CFrame)
 	model:PivotTo(target * relative:Inverse())
 end
 
+-- Scia bianca dietro l'oggetto lanciato, larga quanto l'oggetto; sparisce da sola dopo il volo.
+local function addTrail(model: Model, primary: BasePart)
+	local old = primary:FindFirstChild("Scia")
+	if old then
+		old:Destroy()
+	end
+	local _, size = model:GetBoundingBox()
+	local half = math.clamp(math.max(size.X, size.Z) * 0.3, 0.6, 8)
+	local holder = Instance.new("Folder")
+	holder.Name = "Scia"
+	local a0 = Instance.new("Attachment")
+	a0.Position = primary.CFrame:VectorToObjectSpace(Vector3.new(0, half, 0))
+	a0.Parent = primary
+	local a1 = Instance.new("Attachment")
+	a1.Position = primary.CFrame:VectorToObjectSpace(Vector3.new(0, -half, 0))
+	a1.Parent = primary
+	local trail = Instance.new("Trail")
+	trail.Attachment0 = a0
+	trail.Attachment1 = a1
+	trail.Lifetime = 0.35
+	trail.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(96, 230, 236))
+	trail.Transparency = NumberSequence.new(0.35, 1)
+	trail.LightEmission = 0.5
+	trail.FaceCamera = true
+	trail.Parent = holder
+	holder.Parent = primary
+	task.delay(3, function()
+		holder:Destroy()
+		a0:Destroy()
+		a1:Destroy()
+	end)
+end
+
 function Carry.isCarrying(player: Player): boolean
 	return carrying[player] ~= nil
 end
@@ -159,6 +192,7 @@ local function release(player: Player, throwIt: boolean)
 		local scale = Progress.throwScale(if data then data.force else 0)
 		primary.AssemblyLinearVelocity = (look * Config.THROW_FORWARD + Vector3.new(0, Config.THROW_UP, 0)) * scale
 		primary.AssemblyAngularVelocity = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 8
+		addTrail(model, primary)
 	else
 		primary.AssemblyLinearVelocity = Vector3.zero
 	end
