@@ -12,7 +12,7 @@ Lavora solo nella cartella `C:\Users\loren\Desktop\06 Progetti\roblox`. Non serv
 Segna per ogni riga OK oppure cosa non va.
 - [ ] Vedi il buco nero al centro, il contatore gigante sopra e quello in alto (Strato 1 · Mancano 150 m).
 - [ ] Nasci lontano dal buco e vedi sassi intorno.
-- [ ] Vicino a un sasso compare "Raccogli" con E; premendo, il sasso va sopra la testa.
+- [ ] Vicino a un sasso compare "Raccogli" con E; premendo, il personaggio lo solleva e lo tiene in braccio davanti al petto.
 - [ ] Vicino al buco premi F: il sasso vola e cade dentro; compare "+1 m +2 monete" e il contatore scende.
 - [ ] Avvicinandoti a un barile compare "Barile · serve Carriola" e non lo prendi.
 - [ ] Il negozio (pulsante Veicoli) si apre, si chiude, mostra i prezzi.
@@ -187,3 +187,37 @@ In `Config.SOUNDS` ci sono le voci nuove (throw, swallow, layer, coins, click, b
 
 ## Modelli importati (facoltativo, più avanti)
 Se vuoi sostituire un modello con uno Kenney CC0: importalo con **Importa 3D**, rinominalo come l'oggetto (Sasso, Barile, Auto, Casa, Montagna, Tesoro, GettoneOro, Carriola, Pickup, Camion, GruGigante) e mettilo in una cartella **Modelli** dentro **ServerStorage**. Il gioco lo usa al posto di quello fatto dal codice; gli script dentro vengono tolti da soli.
+
+# Prova del realismo (lancio, presa, veicoli, buco, negozio 3D)
+
+Stessa preparazione (`rojo serve`, Connect, Output aperto). Per provare i veicoli in fretta metti `Config.TEST_MENU = true` e usa il pulsante TEST, oppure `Config.TEST_START_VEHICLE` (1-5). Alla fine rimetti i valori di test.
+
+## 1. Presa e lancio
+- [ ] A piedi: E su un sasso, il sasso sale piano fino alle mani e il personaggio lo regge con le braccia in avanti (niente sasso sopra la testa).
+- [ ] F lancia subito, al primo colpo, anche se lo premi mentre il sasso sta ancora salendo. Il sasso non resta mai sospeso.
+- [ ] Lanciando a mano le braccia fanno il movimento del lancio.
+- [ ] L'oggetto lanciato non ti rimbalza addosso e non ti spinge.
+- [ ] Carriola: il personaggio tiene le stanghe e il carico sta nella vasca.
+- [ ] Pickup e Camion: il personaggio è seduto al volante, il carico sta nel cassone dietro (l'auto nel cassone del Camion, non sopra la testa).
+- [ ] Gru: il carico resta appeso a un cavo sotto il braccio, poco sopra il terreno.
+
+## 2. Guida
+- [ ] Con Pickup, Camion e Gru il veicolo accelera piano, non gira su sé stesso da fermo (la Gru sì, ma lentamente), sterza mentre va e tirando indietro va in retromarcia.
+- [ ] Le ruote (e i rulli della Gru) girano quando ti muovi.
+- [ ] Il veicolo resta appoggiato a terra, non affonda e non vola. Se vedi il veicolo troppo alto o troppo basso, scrivimi con quale avatar (R15 o R6).
+
+## 3. Il buco si riempie
+- [ ] Gli oggetti che cadono nel buco atterrano su un cumulo di terra in fondo, restano qualche secondo e poi affondano piano.
+- [ ] Più metri riempi, più il cumulo sale (si vede meglio con oggetti grandi o con il menu TEST che dà monete per comprare veicoli).
+- [ ] Quando lo strato è pieno il cumulo crolla nel vuoto con polvere e scossa, poi riparte dal basso.
+
+## 4. Comparsa degli oggetti ed eventi
+- [ ] Gli oggetti nuovi compaiono lontano da te, appoggiati sul terreno, con una dissolvenza (niente sbuffi, niente oggetti uno sopra l'altro).
+- [ ] Quando esce qualcosa dal buco, insieme escono sassi e zolle che cadono intorno al bordo e dopo qualche secondo spariscono.
+
+## 5. Negozio 3D
+- [ ] Nel negozio ogni veicolo ha la sua anteprima 3D che gira.
+- [ ] Accanto alla piazzetta c'è la vetrina con Carriola, Pickup, Camion e Gru veri su pedane, con cartello nome e prezzo ("Tuo" se lo hai già). Con E vicino al cartello si apre il negozio.
+
+## Cosa scrivermi
+Le righe che non vanno, le righe rosse dell'Output e, se puoi, uno screenshot di un veicolo con il personaggio seduto.

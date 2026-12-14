@@ -177,7 +177,8 @@ local function buildHole(map: Model)
 	end
 
 	-- Veli di buio: ogni velo scurisce quello che c'è sotto. Gli oggetti che cadono "affondano" nel nero.
-	for i, depth in { 30, 55, 80 } do
+	-- Il velo più in basso è sotto la cima del cumulo pieno (Fill): Fill lo spegne quando il cumulo lo supera.
+	for i, depth in { 30, 75, 95 } do
 		make("Part", nonSolid({ Name = "Buio", Size = Vector3.new(H + 2, 0.2, H + 2), Position = Vector3.new(0, -depth, 0), Color = C.abyss, Transparency = 0.6 - i * 0.07, CastShadow = false }), hole)
 	end
 

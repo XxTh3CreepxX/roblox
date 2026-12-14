@@ -17,6 +17,11 @@ Config.LAYER_COIN_BONUS_MAX = 1.0 -- ...fino a un massimo di +100%
 Config.LAYER_BONUS = 100 -- monete (x numero dello strato, x rinascite e Reperti) a chi ha aiutato a finire lo strato
 Config.LAYER_RELIC_EVERY = 3 -- Reperto di strato a chi ha aiutato, solo ogni 3 strati (3, 6, 9...)
 Config.LAYER_CHESTS = 3 -- tesori che escono dal buco quando uno strato è pieno
+-- Cumulo che riempie il buco: sale da FILL_BOTTOM (strato appena iniziato) a FILL_TOP (strato pieno),
+-- poi crolla nel vuoto. FILL_TOP deve stare sotto CREDIT_DEPTH di almeno 20, così anche la Montagna
+-- appoggiata sul cumulo conta come "riempito".
+Config.FILL_BOTTOM = -110
+Config.FILL_TOP = -62
 
 -- Lancio
 Config.THROW_FORWARD = 70 -- velocità in avanti del lancio

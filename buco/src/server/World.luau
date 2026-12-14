@@ -8,6 +8,8 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Style = require(ReplicatedStorage.Shared.Style)
 local Models = require(script.Parent.Models)
 local Scenery = require(script.Parent.Scenery)
+local Showroom = require(script.Parent.Showroom)
+local TweenService = game:GetService("TweenService")
 
 local C = Style.colors
 
@@ -102,20 +104,55 @@ function World.spawnObject(index: number): Model
 	weldTo(model, primary)
 	model:SetAttribute("Tier", index)
 
-	-- Posizione a caso nell'anello di questo tipo di oggetto, appoggiata sul terreno.
+	-- Posizione a caso nell'anello di questo tipo di oggetto, appoggiata sul terreno vero (raggio verso il basso).
+	-- Mai sulla piazzetta di partenza, mai nella vetrina, mai sopra un altro oggetto e, se si può,
+	-- lontano dai giocatori: così nessuno vede le cose comparire dal nulla.
 	local boxCFrame, size = model:GetBoundingBox()
-	local lift = primary.Position.Y - boxCFrame.Position.Y
-	-- Mai sulla piazzetta di partenza (chiosco compreso).
+	local bottomOffset = primary.Position.Y - (boxCFrame.Position.Y - size.Y / 2)
+	local radiusSelf = math.max(size.X, size.Z) / 2
 	local spawnFlat = Vector3.new(Config.SPAWN_POSITION.X, 0, Config.SPAWN_POSITION.Z)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { Workspace.Terrain }
 	local position = Vector3.zero
-	for _ = 1, 8 do
+	local best, bestScore = nil, -math.huge
+	for attempt = 1, 16 do
 		local angle = math.random() * 2 * math.pi
 		local radius = tier.minR + math.random() * (tier.maxR - tier.minR)
-		position = Vector3.new(math.cos(angle) * radius, size.Y / 2 + 0.5 + lift, math.sin(angle) * radius)
-		if (Vector3.new(position.X, 0, position.Z) - spawnFlat).Magnitude > 24 + math.max(size.X, size.Z) / 2 then
+		local flat = Vector3.new(math.cos(angle) * radius, 0, math.sin(angle) * radius)
+		local score = 0
+		if (flat - spawnFlat).Magnitude < 24 + radiusSelf or Showroom.inZone(flat, radiusSelf + 2) then
+			score -= 1000
+		end
+		-- Non sopra un altro oggetto.
+		for _, other in objects:GetChildren() do
+			local otherPrimary = (other :: Model).PrimaryPart
+			if otherPrimary and (Vector3.new(otherPrimary.Position.X, 0, otherPrimary.Position.Z) - flat).Magnitude < radiusSelf + 6 then
+				score -= 100
+				break
+			end
+		end
+		-- Lontano da chi gioca (conta meno degli altri vincoli).
+		local nearest = math.huge
+		for _, player in Players:GetPlayers() do
+			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if root then
+				nearest = math.min(nearest, (Vector3.new(root.Position.X, 0, root.Position.Z) - flat).Magnitude)
+			end
+		end
+		score += math.min(nearest, 80)
+		if score > bestScore then
+			best, bestScore = flat, score
+		end
+		if score >= 80 and attempt >= 4 then
 			break
 		end
 	end
+	local flat = best or Vector3.new(tier.minR, 0, 0)
+	local hit = Workspace:Raycast(flat + Vector3.new(0, 60, 0), Vector3.new(0, -120, 0), params)
+	local groundY = if hit then hit.Position.Y else 0
+	position = Vector3.new(flat.X, groundY + bottomOffset + 0.05, flat.Z)
+	-- Appoggiato a terra, girato a caso (le parti si orientano come nel modello).
 	model:PivotTo(CFrame.new(position) * CFrame.Angles(0, math.random() * 2 * math.pi, 0) * primary.CFrame.Rotation)
 
 	-- ProximityPrompt: funziona con tastiera (E), telefono e controller.
@@ -134,8 +171,18 @@ function World.spawnObject(index: number): Model
 		World.onPickup(player, model)
 	end)
 
+	-- Compare piano (dissolvenza), senza sbuffi: nel mondo vero le cose non spuntano dal nulla.
+	local finals = {}
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			finals[d] = d.Transparency
+			d.Transparency = 1
+		end
+	end
 	model.Parent = objects
-	puff(Vector3.new(position.X, 1, position.Z), C.path, math.clamp(size.X * 8, 40, 300))
+	for part, final in finals do
+		TweenService:Create(part, TweenInfo.new(1.2, Enum.EasingStyle.Sine), { Transparency = final }):Play()
+	end
 	return model
 end
 
@@ -294,6 +341,34 @@ function World.holeBurst()
 		end
 	end)
 	task.delay(Config.EVENT_WARNING + 3, holder.Destroy, holder)
+	-- Quando esce qualcosa, il buco sputa anche sassi e terra: cadono intorno al bordo e poi spariscono.
+	task.delay(Config.EVENT_WARNING, World.debris, 14)
+end
+
+-- Sassi e zolle di terra lanciati fuori dal buco (vera fisica, non toccano i giocatori).
+function World.debris(count: number)
+	for _ = 1, count do
+		local s = 0.6 + math.random() * 1.4
+		local chunk = make("Part", {
+			Name = "Detrito",
+			Size = Vector3.new(s, s * 0.8, s * 1.1),
+			Color = if math.random() < 0.5 then C.rockDark else C.dirt,
+			Material = if math.random() < 0.5 then Enum.Material.Slate else Enum.Material.Ground,
+			CFrame = CFrame.new((math.random() - 0.5) * (Config.HOLE_SIZE - 14), -18, (math.random() - 0.5) * (Config.HOLE_SIZE - 14)) * CFrame.Angles(math.random() * 6, math.random() * 6, math.random() * 6),
+			CollisionGroup = "BucoInVolo",
+			CanQuery = false,
+		}, Workspace)
+		local angle = math.random() * 2 * math.pi
+		local out = 18 + math.random() * 28
+		chunk.AssemblyLinearVelocity = Vector3.new(math.cos(angle) * out, 85 + math.random() * 45, math.sin(angle) * out)
+		chunk.AssemblyAngularVelocity = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 14
+		task.delay(7 + math.random() * 4, function()
+			if chunk.Parent then
+				TweenService:Create(chunk, TweenInfo.new(1.5), { Transparency = 1 }):Play()
+				task.delay(1.6, chunk.Destroy, chunk)
+			end
+		end)
+	end
 end
 
 -- Pioggia di monete finte (solo grafica) sopra il buco, per qualche secondo.

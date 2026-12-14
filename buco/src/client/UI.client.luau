@@ -269,20 +269,60 @@ border(goldLabel, C.gold, 3)
 local shop = Instance.new("Frame")
 shop.AnchorPoint = Vector2.new(0.5, 0.5)
 shop.Position = UDim2.fromScale(0.5, 0.5)
-local SHOP_EXTRA_Y = 70 + #Config.VEHICLES * 58 -- dove iniziano le righe Forza e Rinascita
-shop.Size = UDim2.fromOffset(520, SHOP_EXTRA_Y + 2 * 58 + 10)
+local ROW = 84 -- altezza di una riga dei veicoli (con l'anteprima 3D)
+local SHOP_EXTRA_Y = 70 + #Config.VEHICLES * ROW -- dove iniziano le righe Forza e Rinascita
+shop.Size = UDim2.fromOffset(640, SHOP_EXTRA_Y + 2 * 58 + 10)
 shop.Visible = false
 shop.Parent = gui
 panel(shop)
 label({ Position = UDim2.fromOffset(14, 10), Size = UDim2.new(1, -140, 0, 38), BackgroundTransparency = 1, Text = T.shop_title, TextColor3 = C.gold, TextXAlignment = Enum.TextXAlignment.Left }, shop)
 local closeButton = button({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 10), Size = UDim2.fromOffset(110, 38), BackgroundColor3 = Color3.fromRGB(220, 70, 70), Text = T.close }, shop)
 
+-- Anteprima 3D che gira piano: una copia del veicolo vero (il server le mette in BucoAnteprime).
+local previews: { { model: Model, center: CFrame } } = {}
+local function preview(level: number, parent: GuiObject)
+	local frame = Instance.new("ViewportFrame")
+	frame.Position = UDim2.fromOffset(12, 0)
+	frame.Size = UDim2.fromOffset(120, ROW - 8)
+	frame.BackgroundColor3 = C.inkSoft
+	frame.BackgroundTransparency = 0.2
+	frame.Ambient = Color3.fromRGB(150, 140, 170)
+	frame.LightColor = Color3.fromRGB(255, 236, 210)
+	frame.LightDirection = Vector3.new(-1, -1.5, -0.6)
+	rounded(frame, 10)
+	frame.Parent = parent
+	task.spawn(function()
+		local folder = ReplicatedStorage:WaitForChild("BucoAnteprime", 30)
+		local source = folder and folder:WaitForChild(tostring(level), 10)
+		if not source then
+			return
+		end
+		local model = (source :: Model):Clone()
+		local center, size = model:GetBoundingBox()
+		model.Parent = frame
+		local camera = Instance.new("Camera")
+		camera.FieldOfView = 30
+		local radius = math.max(size.X, size.Y, size.Z) * 0.62
+		local distance = radius / math.tan(math.rad(camera.FieldOfView / 2))
+		camera.CFrame = CFrame.lookAt(center.Position + Vector3.new(distance * 0.75, distance * 0.45, -distance * 0.55), center.Position)
+		camera.Parent = frame
+		frame.CurrentCamera = camera
+		table.insert(previews, { model = model, center = CFrame.new(center.Position) })
+	end)
+end
+
 local rows = {}
 for level, vehicle in Config.VEHICLES do
-	local y = 60 + (level - 1) * 58
-	local name = label({ Position = UDim2.fromOffset(12, y), Size = UDim2.fromOffset(200, 26), BackgroundTransparency = 1, Text = vehicleName(vehicle.id), TextXAlignment = Enum.TextXAlignment.Left }, shop)
-	local carries = label({ Position = UDim2.fromOffset(12, y + 26), Size = UDim2.fromOffset(300, 22), BackgroundTransparency = 1, TextColor3 = Color3.fromRGB(180, 180, 190), Font = Enum.Font.Gotham, Text = string.format(T.carries, tierName(Config.TIERS[level].id)), TextXAlignment = Enum.TextXAlignment.Left }, shop)
-	local buy = button({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, y + 4), Size = UDim2.fromOffset(180, 42), Text = "" }, shop)
+	local y = 60 + (level - 1) * ROW
+	local holder = Instance.new("Frame")
+	holder.BackgroundTransparency = 1
+	holder.Position = UDim2.fromOffset(0, y)
+	holder.Size = UDim2.new(1, 0, 0, ROW)
+	holder.Parent = shop
+	preview(level, holder)
+	local name = label({ Position = UDim2.fromOffset(144, y + 8), Size = UDim2.fromOffset(240, 28), BackgroundTransparency = 1, Text = vehicleName(vehicle.id), TextXAlignment = Enum.TextXAlignment.Left }, shop)
+	local carries = label({ Position = UDim2.fromOffset(144, y + 38), Size = UDim2.fromOffset(270, 22), BackgroundTransparency = 1, TextColor3 = Color3.fromRGB(180, 180, 190), Font = Enum.Font.Gotham, Text = string.format(T.carries, tierName(Config.TIERS[level].id)), TextXAlignment = Enum.TextXAlignment.Left }, shop)
+	local buy = button({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, y + 16), Size = UDim2.fromOffset(180, 46), Text = "" }, shop)
 	buy.MouseButton1Click:Connect(function()
 		if level == myVehicle() + 1 then
 			buyRemote:InvokeServer(level)
@@ -343,6 +383,29 @@ end
 
 gui.Parent = player:WaitForChild("PlayerGui")
 
+-- Le anteprime 3D girano piano mentre il negozio è aperto.
+RunService.RenderStepped:Connect(function(dt)
+	if not shop.Visible then
+		return
+	end
+	local turn = CFrame.Angles(0, dt * 0.6, 0)
+	for _, item in previews do
+		item.model:PivotTo(item.center * turn * item.center:Inverse() * item.model:GetPivot())
+	end
+end)
+
+-- Cartelli della vetrina 3D accanto alla piazzetta: nome e prezzo nella lingua del giocatore.
+local signs: { SurfaceGui } = {}
+local function addSign(d: Instance)
+	if d:IsA("SurfaceGui") and d:GetAttribute("VehicleLevel") then
+		table.insert(signs, d)
+	end
+end
+for _, d in Workspace:GetDescendants() do
+	addSign(d)
+end
+Workspace.DescendantAdded:Connect(addSign)
+
 -- Aggiornamenti ----------------------------------------------------------------
 
 local function refreshCounter()
@@ -385,6 +448,17 @@ local function refreshShop()
 	else
 		rebirthButton.Text = string.format(T.rebirth_button, cost)
 		rebirthButton.BackgroundColor3 = if coins >= cost then Color3.fromRGB(200, 90, 200) else GOLD
+	end
+
+	for _, sign in signs do
+		local i = sign:GetAttribute("VehicleLevel")
+		local vehicle = Config.VEHICLES[i]
+		local text = sign:FindFirstChild("Testo") :: TextLabel?
+		if vehicle and text then
+			local state = if i <= level then T.owned elseif free then T.free else string.format(T.buy, vehicle.price)
+			text.Text = vehicleName(vehicle.id) .. "\n" .. state
+			text.TextColor3 = if i <= level then C.mint elseif free or coins >= vehicle.price then C.gold else Color3.fromRGB(200, 190, 210)
+		end
 	end
 
 	for i, row in rows do
