@@ -149,6 +149,9 @@ local function release(player: Player, throwIt: boolean)
 	pcall(function()
 		primary:SetNetworkOwner(nil)
 	end)
+	if throwIt then
+		model:SetAttribute("ThrownAt", os.clock())
+	end
 	if root and throwIt then
 		local look = root.CFrame.LookVector
 		primary.AssemblyLinearVelocity = look * Config.THROW_FORWARD + Vector3.new(0, Config.THROW_UP, 0)

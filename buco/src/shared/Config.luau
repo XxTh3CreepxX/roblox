@@ -19,6 +19,7 @@ Config.LAYER_CHESTS = 3 -- tesori che escono dal buco quando uno strato è pieno
 -- Lancio
 Config.THROW_FORWARD = 70 -- velocità in avanti del lancio
 Config.THROW_UP = 45 -- velocità verso l'alto del lancio (con questi valori si arriva a circa 30 stud)
+Config.MISSED_THROW_LIFETIME = 6 -- secondi dopo il lancio: se non è nel buco sparisce e ricompare lontano
 Config.PICKUP_RANGE_EXTRA = 10 -- distanza in più per raccogliere, oltre al raggio dell'oggetto
 
 -- Oggetti sul terreno
