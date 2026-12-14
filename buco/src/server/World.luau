@@ -4,6 +4,7 @@
 -- fatti in Studio, tenendo gli stessi attributi.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
+local Players = game:GetService("Players")
 local Config = require(ReplicatedStorage.Shared.Config)
 
 local World = {}
@@ -11,6 +12,7 @@ local World = {}
 -- Collegati da Main.
 World.onPickup = function(_player: Player, _model: Model) end
 World.onChestOpen = function(_player: Player, _chest: Model) end
+World.onRelicTouch = function(_player: Player) end
 
 local objects = Instance.new("Folder")
 objects.Name = "Oggetti"
@@ -21,6 +23,11 @@ local chests = Instance.new("Folder")
 chests.Name = "Tesori"
 chests.Parent = Workspace
 World.chests = chests
+
+local relics = Instance.new("Folder")
+relics.Name = "Reperti"
+relics.Parent = Workspace
+World.relics = relics
 
 World.counterLabel = nil :: TextLabel?
 
@@ -208,11 +215,13 @@ function World.fillAll()
 	end
 end
 
--- Ogni pochi secondi rimette un oggetto per tipo, se ne mancano.
+-- Un oggetto sparito (finito nel buco o caduto fuori) ricompare dopo "respawn" secondi del suo tipo.
 function World.startRespawn()
+	local pending: { [number]: { number } } = {}
 	task.spawn(function()
 		while true do
 			task.wait(Config.RESPAWN_INTERVAL)
+			local now = os.clock()
 			local counts = {}
 			for _, model in objects:GetChildren() do
 				local t = model:GetAttribute("Tier")
@@ -221,7 +230,18 @@ function World.startRespawn()
 				end
 			end
 			for index, tier in Config.TIERS do
-				if (counts[index] or 0) < tier.count then
+				local queue = pending[index] or {}
+				pending[index] = queue
+				local missing = tier.count - (counts[index] or 0)
+				-- Ogni oggetto che manca ha il suo orario di ricomparsa.
+				while #queue < missing do
+					table.insert(queue, now + tier.respawn)
+				end
+				while #queue > math.max(missing, 0) do
+					table.remove(queue)
+				end
+				while #queue > 0 and queue[1] <= now do
+					table.remove(queue, 1)
 					World.spawnObject(index)
 				end
 			end
@@ -266,6 +286,47 @@ function World.spawnChest()
 	task.delay(Config.CHEST_LIFETIME, function()
 		if chest.Parent then
 			chest:Destroy()
+		end
+	end)
+end
+
+-- Reperti ----------------------------------------------------------------
+
+-- Un Reperto luminoso esce dal buco. È personale: chiunque lo tocchi entro RELIC_LIFETIME
+-- secondi ne riceve uno suo (una volta sola per giocatore), poi sparisce.
+function World.spawnRelic()
+	local relic = make("Part", {
+		Name = "Reperto",
+		Shape = Enum.PartType.Ball,
+		Size = Vector3.new(3, 3, 3),
+		Color = Color3.fromRGB(140, 255, 220),
+		Material = Enum.Material.Neon,
+	}, nil)
+	make("PointLight", { Color = Color3.fromRGB(140, 255, 220), Range = 18, Brightness = 3 }, relic)
+	make("Sparkles", { SparkleColor = Color3.fromRGB(200, 255, 240) }, relic)
+	relic:SetAttribute("Relic", true)
+	relic.CFrame = CFrame.new(0, -30, 0)
+
+	local claimed: { [number]: boolean } = {}
+	relic.Touched:Connect(function(hit: BasePart)
+		local character = hit:FindFirstAncestorOfClass("Model")
+		local player = character and Players:GetPlayerFromCharacter(character)
+		if player and not claimed[player.UserId] then
+			claimed[player.UserId] = true
+			World.onRelicTouch(player)
+		end
+	end)
+
+	relic.Parent = relics
+	pcall(function()
+		relic:SetNetworkOwner(nil)
+	end)
+	local angle = math.random() * 2 * math.pi
+	relic.AssemblyLinearVelocity = Vector3.new(math.cos(angle) * 40, 150, math.sin(angle) * 40)
+
+	task.delay(Config.RELIC_LIFETIME, function()
+		if relic.Parent then
+			relic:Destroy()
 		end
 	end)
 end
