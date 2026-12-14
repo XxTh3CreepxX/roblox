@@ -9,6 +9,12 @@ local notify: (Player?, string, ...any) -> () = function() end
 local carrying: { [Player]: Model } = {}
 local welds: { [Player]: WeldConstraint } = {}
 
+-- Tempi per i test (Config.DEBUG_TIMING): quando ha raccolto e quando ha lanciato l'ultima volta.
+local pickedAt: { [Player]: number } = {}
+local lastThrowAt: { [Player]: number } = {}
+local lastThrowTier: { [Player]: number } = {}
+local outbound: { [Player]: number? } = {}
+
 function Carry.init(notifyFn: (Player?, string, ...any) -> ())
 	notify = notifyFn
 end
@@ -83,6 +89,11 @@ function Carry.pickup(player: Player, model: Model)
 	weld.Part1 = primary
 	weld.Parent = primary
 
+	if Config.DEBUG_TIMING then
+		pickedAt[player] = os.clock()
+		outbound[player] = if lastThrowAt[player] then os.clock() - lastThrowAt[player] else nil
+	end
+
 	carrying[player] = model
 	welds[player] = weld
 	setPrompt(model, false)
@@ -103,6 +114,21 @@ local function release(player: Player, throwIt: boolean)
 		weld:Destroy()
 	end
 	player:SetAttribute("Carrying", nil)
+
+	if Config.DEBUG_TIMING and throwIt and pickedAt[player] then
+		local now = os.clock()
+		local tierIndex = model:GetAttribute("Tier") or 0
+		local back = now - pickedAt[player]
+		local out = outbound[player]
+		local name = Config.TIERS[tierIndex] and Config.TIERS[tierIndex].id or "?"
+		if out and lastThrowTier[player] == tierIndex then
+			print(string.format("[TEMPI] %s | andata %.1f s | ritorno %.1f s | giro completo %.1f s", name, out, back, out + back))
+		else
+			print(string.format("[TEMPI] %s | ritorno %.1f s | (giro non valido: è il primo di questo tipo)", name, back))
+		end
+		lastThrowAt[player] = now
+		lastThrowTier[player] = tierIndex
+	end
 
 	local primary = model.PrimaryPart
 	if not model.Parent or not primary then

@@ -16,6 +16,8 @@ end
 
 local DEFAULT = { coins = 0, vehicle = 1, meters = 0 }
 local cache = {}
+-- Se il caricamento fallisce non salviamo, altrimenti i valori di partenza cancellerebbero i dati veri.
+local loadFailed: { [Player]: boolean } = {}
 
 local PlayerData = {}
 
@@ -56,6 +58,7 @@ function PlayerData.load(player: Player)
 		if ok then
 			data = result
 		else
+			loadFailed[player] = true
 			warn("Caricamento fallito per " .. player.Name .. ": " .. tostring(result))
 		end
 	end
@@ -68,13 +71,16 @@ function PlayerData.load(player: Player)
 	if Config.TEST_START_COINS > 0 then
 		merged.coins = math.max(merged.coins, Config.TEST_START_COINS)
 	end
+	if Config.TEST_START_VEHICLE > 0 then
+		merged.vehicle = math.clamp(Config.TEST_START_VEHICLE, 1, #Config.VEHICLES)
+	end
 	cache[player] = merged
 	sync(player)
 end
 
 function PlayerData.save(player: Player)
 	local data = cache[player]
-	if not data or not store then
+	if not data or not store or loadFailed[player] then
 		return
 	end
 	local ok, err = pcall(function()
@@ -124,6 +130,7 @@ end
 Players.PlayerRemoving:Connect(function(player)
 	PlayerData.save(player)
 	cache[player] = nil
+	loadFailed[player] = nil
 end)
 
 game:BindToClose(function()
