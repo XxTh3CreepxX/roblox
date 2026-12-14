@@ -1,11 +1,13 @@
 -- Interfaccia: contatore del buco, veicolo, avvisi, tasto Lancia, negozio (veicoli, Forza, rinascita),
--- Bacheca dei Reperti.
+-- Bacheca dei Reperti, timer del Gettone d'Oro, scossa della camera e suoni degli eventi dal buco.
 -- Testi in italiano o inglese in base alla lingua del giocatore.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local LocalizationService = game:GetService("LocalizationService")
 local ContextActionService = game:GetService("ContextActionService")
 local Workspace = game:GetService("Workspace")
+local RunService = game:GetService("RunService")
+local SoundService = game:GetService("SoundService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
@@ -60,6 +62,11 @@ end
 local function rarityName(index: number): string
 	local rarity = Config.RELIC_RARITIES[index]
 	return if rarity then T["rar_" .. rarity.id] or rarity.id else ""
+end
+
+-- Gettone d'Oro attivo? Si usa l'ora del server, non quella del dispositivo.
+local function goldLeft(): number
+	return (player:GetAttribute("GoldUntil") or 0) - Workspace:GetServerTimeNow()
 end
 
 local function myCoins(): number
@@ -125,6 +132,9 @@ local shopButton = button({ AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.
 local relicsButton = button({ AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 64), Size = UDim2.fromOffset(220, 44), BackgroundColor3 = Color3.fromRGB(70, 110, 200), Text = T.relics }, gui)
 local multiplierLabel = label({ AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 110), Size = UDim2.fromOffset(220, 30), Text = "" }, gui)
 
+-- Timer del Gettone d'Oro, sotto il contatore (solo quando è attivo)
+local goldLabel = label({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 106), Size = UDim2.fromOffset(300, 32), BackgroundColor3 = Color3.fromRGB(120, 90, 10), TextColor3 = Color3.fromRGB(255, 230, 120), Visible = false, Text = "" }, gui)
+
 -- Negozio
 local shop = Instance.new("Frame")
 shop.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -186,6 +196,7 @@ board.Visible = false
 board.Parent = gui
 rounded(board)
 local boardTitle = label({ Position = UDim2.fromOffset(12, 10), Size = UDim2.new(1, -140, 0, 36), BackgroundTransparency = 1, Text = "", TextXAlignment = Enum.TextXAlignment.Left }, board)
+local boardGold = label({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -130, 0, 14), Size = UDim2.fromOffset(240, 28), BackgroundTransparency = 1, TextColor3 = Color3.fromRGB(255, 210, 60), Font = Enum.Font.Gotham, Text = "", Visible = false }, board)
 local boardClose = button({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 10), Size = UDim2.fromOffset(110, 36), BackgroundColor3 = Color3.fromRGB(170, 60, 60), Text = T.close }, board)
 local cells = {}
 for i, relic in Config.RELICS do
@@ -221,6 +232,7 @@ local GREY = Color3.fromRGB(70, 70, 80)
 local function refreshShop()
 	local level = myVehicle()
 	local coins = myCoins()
+	local free = goldLeft() > 0
 	vehicleLabel.Text = string.format(T.vehicle, vehicleName(Config.VEHICLES[level].id))
 	multiplierLabel.Text = string.format(T.multiplier, player:GetAttribute("Multiplier") or 1)
 
@@ -231,8 +243,8 @@ local function refreshShop()
 		forceBuy.BackgroundColor3 = GREY
 	else
 		local price = Progress.forcePrice(force + 1)
-		forceBuy.Text = string.format(T.buy, price)
-		forceBuy.BackgroundColor3 = if coins >= price then GREEN else GOLD
+		forceBuy.Text = if free then T.free else string.format(T.buy, price)
+		forceBuy.BackgroundColor3 = if free or coins >= price then GREEN else GOLD
 	end
 
 	local rebirths = myRebirths()
@@ -252,8 +264,8 @@ local function refreshShop()
 			row.buy.Text = T.owned
 			row.buy.BackgroundColor3 = Color3.fromRGB(70, 70, 80)
 		elseif i == level + 1 then
-			row.buy.Text = string.format(T.buy, vehicle.price)
-			row.buy.BackgroundColor3 = if coins >= vehicle.price then Color3.fromRGB(60, 170, 90) else Color3.fromRGB(120, 100, 40)
+			row.buy.Text = if free then T.free else string.format(T.buy, vehicle.price)
+			row.buy.BackgroundColor3 = if free or coins >= vehicle.price then Color3.fromRGB(60, 170, 90) else Color3.fromRGB(120, 100, 40)
 		else
 			row.buy.Text = T.locked
 			row.buy.BackgroundColor3 = Color3.fromRGB(50, 50, 60)
@@ -278,6 +290,60 @@ local function refreshBoard()
 		end
 	end
 	boardTitle.Text = string.format(T.relics_title, count, #Config.RELICS)
+	local golds = player:GetAttribute("GoldFound") or 0
+	boardGold.Visible = golds > 0
+	boardGold.Text = string.format(T.gold_count, golds)
+end
+
+-- Timer in alto: "Gettone d'Oro: 6 g 14 h" (sotto un giorno: ore e minuti).
+local function refreshGold()
+	local left = goldLeft()
+	goldLabel.Visible = left > 0
+	if left > 0 then
+		local days = left // 86400
+		local hours = (left % 86400) // 3600
+		if days >= 1 then
+			goldLabel.Text = string.format(T.gold_timer, days, hours)
+		else
+			goldLabel.Text = string.format(T.gold_timer_short, hours, (left % 3600) // 60)
+		end
+	end
+end
+
+-- Scossa della camera: sposta di poco la visuale per qualche decimo di secondo.
+local shakeUntil, shakeStrength = 0, 0
+local function shake(strength: number, seconds: number)
+	shakeStrength = math.max(if os.clock() < shakeUntil then shakeStrength else 0, strength)
+	shakeUntil = math.max(shakeUntil, os.clock() + seconds)
+end
+RunService.RenderStepped:Connect(function()
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not humanoid then
+		return
+	end
+	local left = shakeUntil - os.clock()
+	if left > 0 then
+		local s = shakeStrength * math.min(1, left * 2)
+		humanoid.CameraOffset = Vector3.new((math.random() - 0.5) * s, (math.random() - 0.5) * s, 0)
+	elseif humanoid.CameraOffset ~= Vector3.zero then
+		humanoid.CameraOffset = Vector3.zero
+	end
+end)
+
+-- Suoni degli eventi: gli ID sono in Config.SOUNDS (vuoti = nessun suono).
+local function playSound(name: string)
+	local id = Config.SOUNDS[name]
+	if not id or id == "" then
+		return
+	end
+	local sound = Instance.new("Sound")
+	sound.SoundId = id
+	sound.Parent = SoundService
+	sound:Play()
+	sound.Ended:Once(function()
+		sound:Destroy()
+	end)
 end
 
 -- I testi dei ProximityPrompt arrivano dal server in inglese: qui li traduciamo
@@ -362,10 +428,27 @@ notifyRemote.OnClientEvent:Connect(function(key: string, a: any, b: any)
 		text = string.format(text, rarityName(b), relicName(a))
 	elseif key == "relic_dupe" then
 		text = string.format(text, relicName(a), b)
-	elseif key == "rebirth_done" then
+	elseif key == "rebirth_done" or key == "creature_hit" then
 		text = string.format(text, a, b)
+	elseif key == "creature_out" or key == "creature_reward" or key == "gold_found" or key == "gold_mine" then
+		text = string.format(text, a)
+	elseif key == "creature_drop" then
+		text = string.format(text, tierName(a))
 	end
+
+	-- Effetti degli eventi dal buco.
+	if key == "rumble" then
+		shake(0.6, 1.2)
+		playSound("rumble")
+	elseif key == "creature_drop" then
+		shake(0.8, 0.4)
+	elseif key == "gold_found" then
+		shake(1.2, 2)
+		playSound("gold")
+	end
+
 	local long = key == "layer_done" or key == "relic_new" or key == "rebirth_done" or key == "relic_out"
+		or key == "creature_out" or key == "gold_out" or key == "gold_found" or key == "gold_mine"
 	showBanner(text, if long then 5 else 2.5)
 end)
 
@@ -397,6 +480,25 @@ player:GetAttributeChangedSignal("Force"):Connect(refreshShop)
 player:GetAttributeChangedSignal("Rebirths"):Connect(refreshShop)
 player:GetAttributeChangedSignal("Multiplier"):Connect(refreshShop)
 player:GetAttributeChangedSignal("Relics"):Connect(refreshBoard)
+player:GetAttributeChangedSignal("GoldFound"):Connect(refreshBoard)
+player:GetAttributeChangedSignal("GoldUntil"):Connect(function()
+	refreshGold()
+	refreshShop()
+end)
+
+-- Il timer del Gettone scende da solo: lo aggiorniamo ogni 10 secondi (e il negozio quando scade).
+task.spawn(function()
+	local wasActive = goldLeft() > 0
+	while true do
+		task.wait(10)
+		refreshGold()
+		local active = goldLeft() > 0
+		if active ~= wasActive then
+			wasActive = active
+			refreshShop()
+		end
+	end
+end)
 
 -- Le monete arrivano nella leaderstats: aggiorniamo i colori del negozio.
 task.spawn(function()
@@ -411,5 +513,6 @@ end)
 refreshCounter()
 refreshShop()
 refreshBoard()
+refreshGold()
 refreshCarry()
 localizeAll()

@@ -1,6 +1,7 @@
 -- Riempi il Buco Senza Fondo: prototipo.
 -- Raccogli oggetti, lanciali nel buco, guadagna monete, compra veicoli e Forza,
--- rinasci per un bonus permanente, colleziona i Reperti che escono dal buco.
+-- rinasci per un bonus permanente, colleziona i Reperti che escono dal buco,
+-- scaccia la creatura e cerca il rarissimo Gettone d'Oro.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -10,6 +11,8 @@ local World = require(script.Parent.World)
 local Carry = require(script.Parent.Carry)
 local Hole = require(script.Parent.Hole)
 local Relics = require(script.Parent.Relics)
+local Creature = require(script.Parent.Creature)
+local Events = require(ReplicatedStorage.Shared.Events)
 
 -- Messaggi tra server e client.
 local remotes = Instance.new("Folder")
@@ -43,7 +46,11 @@ end
 World.buildMap()
 Carry.init(notify)
 Relics.init(notify)
-Hole.init(notify, World.spawnChest, World.counterLabel)
+Creature.init(notify, World.objects)
+Hole.init(notify, World.spawnChest, World.counterLabel, function()
+	notify(nil, "gold_out")
+	World.spawnGold()
+end)
 
 World.onPickup = Carry.pickup
 -- Tesoro: da 0,3 a 1 minuto di gioco del veicolo attuale, x bonus di strato, rinascite e Reperti.
@@ -56,6 +63,15 @@ World.onChestOpen = function(player: Player, _chest: Model)
 end
 
 World.onRelicTouch = Relics.grant
+
+-- Gettone d'Oro: negozio gratis e monete x2 per GOLD_DAYS giorni, annunciato a tutto il server.
+World.onGoldTouch = function(player: Player)
+	PlayerData.grantGold(player)
+	PlayerData.saveSoon(player)
+	World.coinRain(6)
+	notify(nil, "gold_found", player.DisplayName)
+	task.delay(2.5, notify, player, "gold_mine", Config.GOLD_DAYS)
+end
 
 World.fillAll()
 World.startRespawn()
@@ -120,11 +136,13 @@ buyRemote.OnServerInvoke = function(player: Player, level: any): boolean
 	if not vehicle then
 		return false
 	end
-	if data.coins < vehicle.price then
+	-- Con il Gettone d'Oro attivo il prezzo è 0 (e il veicolo resta tuo anche dopo).
+	local price = if PlayerData.goldActive(player) then 0 else vehicle.price
+	if data.coins < price then
 		notify(player, "not_enough")
 		return false
 	end
-	PlayerData.removeCoins(player, vehicle.price)
+	PlayerData.removeCoins(player, price)
 	PlayerData.setVehicle(player, level)
 	applySpeed(player)
 	notify(player, "bought", vehicle.id)
@@ -137,7 +155,7 @@ buyForceRemote.OnServerInvoke = function(player: Player, level: any): boolean
 	if not data or type(level) ~= "number" or level ~= data.force + 1 or level > Config.FORCE_LEVELS then
 		return false
 	end
-	local price = Progress.forcePrice(level)
+	local price = if PlayerData.goldActive(player) then 0 else Progress.forcePrice(level)
 	if data.coins < price then
 		notify(player, "not_enough")
 		return false
@@ -209,6 +227,13 @@ task.spawn(function()
 			end
 		end
 
+		for _, gold in World.golds:GetChildren() do
+			local primary = gold:IsA("Model") and gold.PrimaryPart
+			if primary and primary.Position.Y < -60 then
+				gold:Destroy()
+			end
+		end
+
 		for _, relic in World.relics:GetChildren() do
 			if (relic :: BasePart).Position.Y < -60 then
 				relic:Destroy()
@@ -230,20 +255,61 @@ task.spawn(function()
 end)
 
 -- Ogni tanto dal buco esce qualcosa ----------------------------------------------
+-- Prima il rombo (testo, scossa della camera, esplosione finta sul fondo), poi l'evento.
+
+local eventCounts = { Gettone = 0, Tesoro = 0, Reperto = 0, Creatura = 0 }
+
+local function holeEvent(kind: Events.Kind)
+	notify(nil, "rumble")
+	World.holeBurst()
+	task.wait(Config.EVENT_WARNING)
+	if kind == "Gettone" then
+		notify(nil, "gold_out")
+		World.spawnGold()
+	elseif kind == "Reperto" then
+		notify(nil, "relic_out")
+		World.spawnRelic()
+	elseif kind == "Creatura" then
+		notify(nil, "creature_out", Config.CREATURE_HITS)
+		task.spawn(Creature.spawn)
+	else
+		notify(nil, "something_out")
+		World.spawnChest()
+	end
+end
+
+local TEST_KINDS = { Tesoro = true, Reperto = true, Creatura = true, Gettone = true }
+
+-- Solo per i test: 100 estrazioni a vuoto all'avvio, per vedere le percentuali nell'Output senza aspettare.
+if Config.DEBUG_EVENTS then
+	local counts = { Gettone = 0, Tesoro = 0, Reperto = 0, Creatura = 0 }
+	for _ = 1, 100 do
+		local kind = Events.roll(Config, math.random, false)
+		counts[kind] += 1
+	end
+	print(string.format("[EVENTI] prova su 100 estrazioni: Tesoro %d, Reperto %d, Creatura %d, Gettone %d (attesi circa 70, 20, 10, 0)", counts.Tesoro, counts.Reperto, counts.Creatura, counts.Gettone))
+end
 
 task.spawn(function()
 	while true do
-		if Config.TEST_RELIC_EVENTS then
+		local testKind = if TEST_KINDS[Config.TEST_EVENT] then Config.TEST_EVENT elseif Config.TEST_RELIC_EVENTS then "Reperto" else nil
+		if testKind then
 			task.wait(10)
 		else
 			task.wait(math.random(Config.EVENT_MIN_GAP, Config.EVENT_MAX_GAP))
 		end
-		if Config.TEST_RELIC_EVENTS or math.random() < Config.EVENT_RELIC_CHANCE then
-			notify(nil, "relic_out")
-			World.spawnRelic()
-		else
-			notify(nil, "something_out")
-			World.spawnChest()
+		local kind: Events.Kind = testKind or Events.roll(Config, math.random, Creature.isOut())
+		if kind == "Creatura" and Creature.isOut() then
+			kind = "Tesoro"
 		end
+		if Config.DEBUG_EVENTS then
+			eventCounts[kind] += 1
+			local total = eventCounts.Gettone + eventCounts.Tesoro + eventCounts.Reperto + eventCounts.Creatura
+			print(string.format("[EVENTI] n. %d: %s", total, kind))
+			if total % 100 == 0 then
+				print(string.format("[EVENTI] su %d: Tesoro %d, Reperto %d, Creatura %d, Gettone %d", total, eventCounts.Tesoro, eventCounts.Reperto, eventCounts.Creatura, eventCounts.Gettone))
+			end
+		end
+		holeEvent(kind)
 	end
 end)
