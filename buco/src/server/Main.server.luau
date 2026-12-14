@@ -3,6 +3,7 @@
 -- rinasci per un bonus permanente, colleziona i Reperti che escono dal buco,
 -- scaccia la creatura e cerca il rarissimo Gettone d'Oro.
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Progress = require(ReplicatedStorage.Shared.Progress)
@@ -288,6 +289,37 @@ if Config.DEBUG_EVENTS then
 		counts[kind] += 1
 	end
 	print(string.format("[EVENTI] prova su 100 estrazioni: Tesoro %d, Reperto %d, Creatura %d, Gettone %d (attesi circa 70, 20, 10, 0)", counts.Tesoro, counts.Reperto, counts.Creatura, counts.Gettone))
+end
+
+-- Menu di prova (Config.TEST_MENU, solo in Studio) ---------------------------------
+-- Il server accetta i comandi solo se il menu è acceso E il gioco gira in Studio.
+
+if Config.TEST_MENU and RunService:IsStudio() then
+	local testRemote = Instance.new("RemoteEvent")
+	testRemote.Name = "TestMenu"
+	testRemote.Parent = remotes
+	testRemote.OnServerEvent:Connect(function(player: Player, action: any, value: any)
+		if action == "coins" and type(value) == "number" then
+			PlayerData.addCoins(player, math.clamp(math.floor(value), 0, 10000000))
+		elseif action == "vehicle" and type(value) == "number" and Config.VEHICLES[value] then
+			Carry.drop(player)
+			PlayerData.setVehicle(player, value)
+			applySpeed(player)
+		elseif action == "event" and (value == "Tesoro" or value == "Reperto" or value == "Creatura" or value == "Gettone") then
+			if value == "Creatura" and Creature.isOut() then
+				notify(player, "test_busy")
+				return
+			end
+			task.spawn(holeEvent, value)
+		elseif action == "clear_gold" then
+			PlayerData.clearGold(player)
+		elseif action == "timing" then
+			Config.DEBUG_TIMING = not Config.DEBUG_TIMING
+			print("[TEST] tempi [TEMPI] nell'Output: " .. (if Config.DEBUG_TIMING then "accesi" else "spenti"))
+			testRemote:FireAllClients("timing", Config.DEBUG_TIMING)
+		end
+	end)
+	print("[TEST] Menu di prova acceso (Config.TEST_MENU). Spegnilo prima di pubblicare.")
 end
 
 task.spawn(function()

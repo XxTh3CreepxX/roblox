@@ -81,7 +81,21 @@ Le righe che non vanno, eventuali righe rosse dell'Output, e se la Forza al live
 
 # Prova degli eventi dal buco, creatura e Gettone d'Oro (A6)
 
-Stessa preparazione di sopra (`rojo serve`, Connect, Output aperto). Valori in `buco/src/shared/Config.luau`, in fondo. Alla fine rimetti `TEST_EVENT = ""`, `DEBUG_EVENTS = false` e i valori di test a 0.
+Stessa preparazione di sopra (`rojo serve`, Connect, Output aperto). Valori in `buco/src/shared/Config.luau`, in fondo. Alla fine rimetti `TEST_MENU = false`, `TEST_EVENT = ""`, `DEBUG_EVENTS = false` e i valori di test a 0.
+
+## Scorciatoia: il menu di prova
+Invece di cambiare tanti valori, in Config metti solo `Config.TEST_MENU = true`, poi Play. A destra compare un pulsante rosso **TEST** che apre un pannello con:
+- **Monete**: +1000, +10000, +100000.
+- **Veicolo**: da 1 · Mani a 5 · GruGigante, subito (cambia anche la velocità).
+- **Evento dal buco, subito**: Creatura, Gettone, Tesoro, Reperto (con rombo e scossa come quelli veri).
+- **Togli Gettone d'Oro**: per riprovare il negozio a prezzo pieno.
+- **Tempi [TEMPI]**: accende o spegne le righe dei tempi nell'Output.
+
+Il menu funziona solo in Studio: anche se `TEST_MENU` resta true per sbaglio, nel gioco pubblicato non compare e il server ignora i comandi. Rimettilo comunque a `false` quando hai finito.
+- [ ] Con `TEST_MENU = true` il pulsante TEST c'è e ogni pulsante del pannello fa quello che dice.
+- [ ] Con `TEST_MENU = false` il pulsante TEST non c'è.
+
+Con il menu puoi fare le prove 2 e 3 qui sotto senza `TEST_EVENT`, `TEST_START_VEHICLE` e `TEST_START_COINS`: usa i pulsanti Veicolo ed Evento.
 
 Le percentuali (70% tesoro, 20% Reperto, 10% creatura, Gettone 1 su 2.000) sono già state controllate fuori da Studio su 200.000 eventi simulati: qui si guarda che ogni evento funzioni e sia bello da vedere.
 

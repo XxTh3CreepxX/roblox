@@ -94,6 +94,15 @@ function PlayerData.multiplier(player: Player): number
 	return Progress.multiplier(data.rebirths, countRelics(data)) * gold
 end
 
+-- Solo per il menu di prova: toglie il Gettone d'Oro attivo (le date trovate restano).
+function PlayerData.clearGold(player: Player)
+	local data = cache[player]
+	if data then
+		data.goldUntil = 0
+		sync(player)
+	end
+end
+
 -- Gettone d'Oro trovato: GOLD_DAYS giorni da adesso, o in più se ne ha già uno attivo.
 function PlayerData.grantGold(player: Player)
 	local data = cache[player]

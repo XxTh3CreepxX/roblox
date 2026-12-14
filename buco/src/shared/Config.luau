@@ -142,6 +142,11 @@ Config.TEST_START_VEHICLE = 0
 -- Solo per i test: eventi dal buco ogni 10 secondi e sempre un Reperto. false = normale.
 Config.TEST_RELIC_EVENTS = false
 
+-- Solo per i test: menu di prova in Studio (pulsante "TEST" a destra) per dare monete, scegliere il veicolo,
+-- far uscire subito un evento, togliere il Gettone e accendere i tempi [TEMPI] nell'Output.
+-- Funziona solo in Studio: anche se resta true per sbaglio, nel gioco pubblicato non fa niente.
+Config.TEST_MENU = false
+
 -- Solo per i test: eventi dal buco ogni 10 secondi e sempre questo. "" = normale.
 -- Valori: "Tesoro", "Reperto", "Creatura", "Gettone".
 Config.TEST_EVENT = ""

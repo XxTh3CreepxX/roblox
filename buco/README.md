@@ -12,6 +12,8 @@ Senza plugin Rojo: puoi creare gli script a mano in Studio con gli stessi nomi e
 
 Per provare subito i veicoli grandi metti `Config.TEST_START_COINS = 10000` in `src/shared/Config.luau` (poi rimetti 0).
 
+Per le prove c'è anche un menu (solo in Studio): `Config.TEST_MENU = true` mostra il pulsante **TEST** con monete, veicoli, eventi dal buco e tempi.
+
 ## Come si gioca
 
 - Al centro della mappa c'è un buco nero senza fondo. In alto c'è il contatore: **Strato 1 · Mancano 150 m**.
@@ -41,6 +43,7 @@ Per provare subito i veicoli grandi metti `Config.TEST_START_COINS = 10000` in `
 - `src/server/Creature.luau`: la creatura che esce dal buco, insegue, fa cadere gli oggetti e si colpisce.
 - `tests/`: prove senza Studio (`sh tests/run.sh`, serve il programma `luau`).
 - `src/client/UI.client.luau`: contatore, avvisi, tasto Lancia, negozio, testi dei prompt.
+- `src/client/TestMenu.client.luau`: menu di prova (solo con `Config.TEST_MENU = true`, solo in Studio).
 
 ## Limiti del prototipo (da fare)
 
