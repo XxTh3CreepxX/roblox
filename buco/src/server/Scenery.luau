@@ -44,7 +44,15 @@ end
 
 local function buildLighting()
 	setAll(Lighting, Style.lighting)
-	-- "Future" dà luci e ombre migliori. Lo script può non avere il permesso: si imposta anche in default.project.json.
+	-- Luci e ombre migliori. Con "Unified Lighting" Studio non mostra più Technology:
+	-- al suo posto ci sono LightingStyle = Realistic e PrioritizeLightingQuality.
+	-- Ogni tentativo è in pcall: se una proprietà non esiste o lo script non ha il permesso, si va avanti.
+	pcall(function()
+		(Lighting :: any).LightingStyle = (Enum :: any).LightingStyle.Realistic
+	end)
+	pcall(function()
+		(Lighting :: any).PrioritizeLightingQuality = true
+	end)
 	pcall(function()
 		(Lighting :: any).Technology = Enum.Technology.Future
 	end)

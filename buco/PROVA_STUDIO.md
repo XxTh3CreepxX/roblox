@@ -144,7 +144,7 @@ Le righe che non vanno, eventuali righe rosse dell'Output, e come ti sono sembra
 
 # Prova della grafica nuova (A17, "Diorama al tramonto")
 
-Preparazione: `git pull`, poi `rojo serve` nella cartella `buco`, Connect in Studio. Una volta sola: in Studio, nella finestra Explorer clicca **Lighting** e in Properties metti **Technology = Future** (se Rojo non l'ha già fatto). Per provare i veicoli metti in Config `Config.TEST_MENU = true` e usa il pulsante TEST.
+Preparazione: `git pull`, poi `rojo serve` nella cartella `buco`, Connect in Studio. Il gioco prova a impostare da solo la luce migliore all'avvio. Se le ombre sembrano piatte, una volta sola: in Studio, nella finestra Explorer clicca **Lighting** e in Properties metti **LightingStyle = Realistic** e spunta **PrioritizeLightingQuality** (hanno preso il posto di Technology = Future, che Studio non mostra più). Per provare i veicoli metti in Config `Config.TEST_MENU = true` e usa il pulsante TEST.
 
 ## 1. Il mondo (3 minuti)
 - [ ] Luce calda da tardo pomeriggio, cielo con nuvole, ombre morbide. Niente Baseplate grigio.
