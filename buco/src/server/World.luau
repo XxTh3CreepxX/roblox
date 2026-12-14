@@ -13,6 +13,7 @@ local World = {}
 World.onPickup = function(_player: Player, _model: Model) end
 World.onChestOpen = function(_player: Player, _chest: Model) end
 World.onRelicTouch = function(_player: Player) end
+World.onGoldTouch = function(_player: Player) end
 
 local objects = Instance.new("Folder")
 objects.Name = "Oggetti"
@@ -28,6 +29,11 @@ local relics = Instance.new("Folder")
 relics.Name = "Reperti"
 relics.Parent = Workspace
 World.relics = relics
+
+local golds = Instance.new("Folder")
+golds.Name = "GettoniOro"
+golds.Parent = Workspace
+World.golds = golds
 
 World.counterLabel = nil :: TextLabel?
 
@@ -331,4 +337,117 @@ function World.spawnRelic()
 	end)
 end
 
+-- Effetti del buco ------------------------------------------------------------
+
+-- Scossa visiva sul fondo del buco quando esce qualcosa: un'esplosione che non spinge e non fa danni.
+function World.holeBurst()
+	make("Explosion", {
+		Position = Vector3.new(0, -12, 0),
+		BlastRadius = 20,
+		BlastPressure = 0,
+		DestroyJointRadiusPercent = 0,
+		ExplosionType = Enum.ExplosionType.NoCraters,
+	}, Workspace)
+end
+
+-- Pioggia di monete finte (solo grafica) sopra il buco, per qualche secondo.
+function World.coinRain(seconds: number)
+	local anchor = make("Part", { Name = "PioggiaMonete", Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, Transparency = 1, Size = Vector3.new(60, 1, 60), Position = Vector3.new(0, 45, 0) }, Workspace)
+	make("ParticleEmitter", {
+		Color = ColorSequence.new(Color3.fromRGB(255, 215, 60)),
+		LightEmission = 0.6,
+		Size = NumberSequence.new(1.2),
+		Rate = 120,
+		Lifetime = NumberRange.new(2, 3),
+		Speed = NumberRange.new(10, 20),
+		EmissionDirection = Enum.NormalId.Bottom,
+		Acceleration = Vector3.new(0, -30, 0),
+		RotSpeed = NumberRange.new(-200, 200),
+	}, anchor)
+	task.delay(seconds, function()
+		local emitter = anchor:FindFirstChildOfClass("ParticleEmitter")
+		if emitter then
+			emitter.Enabled = false
+		end
+		task.wait(3)
+		anchor:Destroy()
+	end)
+end
+
+-- Gettone d'Oro ----------------------------------------------------------------
+
+-- Un forziere d'oro esce dal buco, con un fascio di luce visibile da tutta la mappa.
+-- Lo prende il primo che lo tocca; se nessuno lo tocca sparisce dopo GOLD_LIFETIME secondi.
+function World.spawnGold()
+	local gold = Instance.new("Model")
+	gold.Name = "GettoneOro"
+	local gilded = Color3.fromRGB(255, 200, 40)
+	local box = make("Part", { Name = "Corpo", Size = Vector3.new(5, 3.5, 3.5), Color = gilded, Material = Enum.Material.Foil, Reflectance = 0.3 }, gold)
+	make("Part", { Name = "Coperchio", Size = Vector3.new(5.2, 1, 3.7), Position = Vector3.new(0, 2.2, 0), Color = Color3.fromRGB(255, 235, 120), Material = Enum.Material.Neon }, gold)
+	-- Fascio di luce: un cilindro alto e semitrasparente, fermo (ancorato), che segue il forziere.
+	local beam = make("Part", {
+		Name = "FascioGettone",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(300, 4, 4),
+		Anchored = true,
+		Color = Color3.fromRGB(255, 225, 90),
+		Material = Enum.Material.Neon,
+		Transparency = 0.55,
+		CanCollide = false,
+		CanQuery = false,
+		CanTouch = false,
+		CastShadow = false,
+	}, nil)
+	make("PointLight", { Color = gilded, Range = 30, Brightness = 5 }, box)
+	make("Sparkles", { SparkleColor = Color3.fromRGB(255, 240, 150) }, box)
+	make("Highlight", { FillColor = gilded, OutlineColor = Color3.new(1, 1, 1), FillTransparency = 0.6 }, gold)
+	gold.PrimaryPart = box
+	weldTo(gold, box)
+	gold:PivotTo(CFrame.new(0, -30, 0))
+
+	local taken = false
+	local function onTouched(hit: BasePart)
+		if taken then
+			return
+		end
+		local character = hit:FindFirstAncestorOfClass("Model")
+		local player = character and Players:GetPlayerFromCharacter(character)
+		if player then
+			taken = true
+			World.onGoldTouch(player)
+			gold:Destroy()
+		end
+	end
+	for _, part in gold:GetChildren() do
+		if part:IsA("BasePart") then
+			part.Touched:Connect(onTouched)
+		end
+	end
+
+	gold.Parent = golds
+	beam.Parent = golds
+	task.spawn(function()
+		while gold.Parent do
+			local position = box.Position
+			-- Cilindro sdraiato sull'asse X: ruotato di 90 gradi diventa verticale, la base sul forziere.
+			beam.CFrame = CFrame.new(position.X, position.Y + 150, position.Z) * CFrame.Angles(0, 0, math.rad(90))
+			task.wait(0.05)
+		end
+		beam:Destroy()
+	end)
+	pcall(function()
+		box:SetNetworkOwner(nil)
+	end)
+	-- Esce più piano del tesoro e atterra vicino al bordo, così tutti lo vedono.
+	local angle = math.random() * 2 * math.pi
+	box.AssemblyLinearVelocity = Vector3.new(math.cos(angle) * 30, 130, math.sin(angle) * 30)
+
+	task.delay(Config.GOLD_LIFETIME, function()
+		if gold.Parent then
+			gold:Destroy()
+		end
+	end)
+end
+
 return World
+

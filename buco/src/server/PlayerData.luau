@@ -1,4 +1,4 @@
--- Salvataggio dati del giocatore: monete, veicolo, metri riempiti, Forza, rinascite, Reperti.
+-- Salvataggio dati del giocatore: monete, veicolo, metri riempiti, Forza, rinascite, Reperti, Gettone d'Oro.
 local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -17,7 +17,9 @@ end
 
 -- relics: { [id del Reperto] = true }; relicsSinceMythic conta i Reperti ricevuti dall'ultimo Mitico (garanzia).
 -- relics non sta qui: ogni giocatore deve avere la sua tabella, non una condivisa.
-local DEFAULT = { coins = 0, vehicle = 1, meters = 0, force = 0, rebirths = 0, relicsSinceMythic = 0 }
+-- goldUntil: fine del Gettone d'Oro, in secondi UTC dell'orologio del server (os.time), 0 = mai avuto.
+-- goldFound (come relics, non qui): le date (os.time) di ogni Gettone trovato, per il profilo e la Bacheca.
+local DEFAULT = { coins = 0, vehicle = 1, meters = 0, force = 0, rebirths = 0, relicsSinceMythic = 0, goldUntil = 0 }
 local cache = {}
 -- Se il caricamento fallisce non salviamo, altrimenti i valori di partenza cancellerebbero i dati veri.
 local loadFailed: { [Player]: boolean } = {}
@@ -62,6 +64,8 @@ local function sync(player: Player)
 	end
 	player:SetAttribute("Relics", table.concat(owned, ","))
 	player:SetAttribute("Multiplier", PlayerData.multiplier(player))
+	player:SetAttribute("GoldUntil", data.goldUntil)
+	player:SetAttribute("GoldFound", #data.goldFound)
 end
 
 local function countRelics(data): number
@@ -74,13 +78,40 @@ local function countRelics(data): number
 	return n
 end
 
--- Moltiplicatore personale (rinascite e Reperti), senza il bonus di strato del server.
+-- Gettone d'Oro attivo adesso? (orologio del server, non quello del dispositivo)
+function PlayerData.goldActive(player: Player): boolean
+	local data = cache[player]
+	return data ~= nil and data.goldUntil > os.time()
+end
+
+-- Moltiplicatore personale (rinascite, Reperti, Gettone d'Oro), senza il bonus di strato del server.
 function PlayerData.multiplier(player: Player): number
 	local data = cache[player]
 	if not data then
 		return 1
 	end
-	return Progress.multiplier(data.rebirths, countRelics(data))
+	local gold = if data.goldUntil > os.time() then Config.GOLD_COIN_FACTOR else 1
+	return Progress.multiplier(data.rebirths, countRelics(data)) * gold
+end
+
+-- Solo per il menu di prova: toglie il Gettone d'Oro attivo (le date trovate restano).
+function PlayerData.clearGold(player: Player)
+	local data = cache[player]
+	if data then
+		data.goldUntil = 0
+		sync(player)
+	end
+end
+
+-- Gettone d'Oro trovato: GOLD_DAYS giorni da adesso, o in più se ne ha già uno attivo.
+function PlayerData.grantGold(player: Player)
+	local data = cache[player]
+	if data then
+		local now = os.time()
+		data.goldUntil = math.max(data.goldUntil, now) + Config.GOLD_DAYS * 86400
+		table.insert(data.goldFound, now)
+		sync(player)
+	end
 end
 
 -- Monete di "un minuto di gioco" con il veicolo attuale: base dei premi fissi.
@@ -105,9 +136,18 @@ function PlayerData.load(player: Player)
 	end
 	local merged = table.clone(DEFAULT)
 	merged.relics = {}
+	merged.goldFound = {}
 	if type(data) == "table" then
 		for key, value in data do
-			if key == "relics" then
+			if key == "goldFound" then
+				if type(value) == "table" then
+					for _, date in value do
+						if type(date) == "number" then
+							table.insert(merged.goldFound, date)
+						end
+					end
+				end
+			elseif key == "relics" then
 				if type(value) == "table" then
 					for id, owned in value do
 						if owned == true then
@@ -122,6 +162,9 @@ function PlayerData.load(player: Player)
 	end
 	merged.vehicle = math.clamp(merged.vehicle, 1, #Config.VEHICLES)
 	merged.force = math.clamp(merged.force, 0, Config.FORCE_LEVELS)
+	if type(merged.goldUntil) ~= "number" then
+		merged.goldUntil = 0
+	end
 	if Config.TEST_START_COINS > 0 then
 		merged.coins = math.max(merged.coins, Config.TEST_START_COINS)
 	end
@@ -223,6 +266,17 @@ Players.PlayerRemoving:Connect(function(player)
 	PlayerData.save(player)
 	cache[player] = nil
 	loadFailed[player] = nil
+end)
+
+-- Ogni 10 secondi riallinea gli attributi: così "Monete x" e il timer si aggiornano
+-- quando il Gettone d'Oro scade.
+task.spawn(function()
+	while true do
+		task.wait(10)
+		for _, player in Players:GetPlayers() do
+			sync(player)
+		end
+	end
 end)
 
 -- Salvataggio automatico: ogni 60 secondi, così un crash non fa perdere i progressi.

@@ -11,6 +11,7 @@ local Hole = {}
 
 local notify: (Player?, string, ...any) -> () = function() end
 local spawnChest: () -> () = function() end
+local spawnGold: () -> () = function() end
 local counterLabel: TextLabel? = nil
 
 local layer = 1
@@ -34,9 +35,12 @@ function Hole.layerBonus(): number
 	return Progress.layerBonus(layer)
 end
 
-function Hole.init(notifyFn: (Player?, string, ...any) -> (), chestFn: () -> (), label: TextLabel?)
+function Hole.init(notifyFn: (Player?, string, ...any) -> (), chestFn: () -> (), label: TextLabel?, goldFn: (() -> ())?)
 	notify = notifyFn
 	spawnChest = chestFn
+	if goldFn then
+		spawnGold = goldFn
+	end
 	counterLabel = label
 	publish()
 end
@@ -72,6 +76,10 @@ function Hole.fill(tierIndex: number, player: Player?)
 		table.clear(contributors)
 		for i = 1, Config.LAYER_CHESTS do
 			task.delay(i * 0.7, spawnChest)
+		end
+		-- Dallo strato 10 in su, ogni strato finito ha una possibilità in più di far uscire il Gettone d'Oro.
+		if layer >= Config.GOLD_LAYER_MIN and math.random() < Config.GOLD_LAYER_CHANCE then
+			task.delay((Config.LAYER_CHESTS + 1) * 0.7, spawnGold)
 		end
 		layer += 1
 		depth = math.floor(Config.FIRST_LAYER_METERS * Config.LAYER_GROWTH ^ (layer - 1))

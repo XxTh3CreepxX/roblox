@@ -30,9 +30,42 @@ Config.RESPAWN_INTERVAL = 1 -- secondi tra un controllo e l'altro per far ricomp
 -- Eventi: "qualcosa esce dal buco"
 Config.EVENT_MIN_GAP = 60
 Config.EVENT_MAX_GAP = 120
--- Cosa esce: prima si controlla il Reperto, il resto sono tesori (creatura e Gettone d'Oro arrivano dopo).
+-- Cosa esce: prima si controlla il Gettone d'Oro (GOLD_TOKEN_CHANCE); se non esce,
+-- tesoro 70%, Reperto 20%, creatura 10%. Se una creatura è già fuori, al suo posto esce un tesoro.
+Config.EVENT_CHEST_CHANCE = 0.70
 Config.EVENT_RELIC_CHANCE = 0.20
+Config.EVENT_CREATURE_CHANCE = 0.10
+Config.EVENT_WARNING = 1.5 -- secondi tra il rombo ("Qualcosa esce dal buco...") e l'uscita
 Config.CHEST_LIFETIME = 60 -- secondi prima che un tesoro non aperto sparisca
+
+-- Creatura: esce dal buco, insegue i giocatori e fa cadere l'oggetto che portano (niente danni).
+-- Colpita CREATURE_HITS volte con oggetti lanciati torna nel buco e lascia CREATURE_MINUTES
+-- minuti di gioco in tutto, divisi tra chi l'ha colpita in base ai colpi.
+Config.CREATURE_CHASE_TIME = 20 -- secondi di inseguimento, poi torna nel buco da sola (senza premio)
+Config.CREATURE_HITS = 5
+Config.CREATURE_SPEED = 14 -- un po' più lenta delle Mani (16): si può sempre scappare
+Config.CREATURE_TOUCH_RANGE = 5 -- stud: più vicino di così ti fa cadere l'oggetto
+Config.CREATURE_TOUCH_COOLDOWN = 3 -- secondi prima che possa far cadere di nuovo l'oggetto allo stesso giocatore
+Config.CREATURE_HIT_RANGE = 6 -- stud dal centro della creatura (più metà dell'oggetto) per contare un colpo
+Config.CREATURE_HIT_SPEED = 8 -- l'oggetto deve volare almeno a questa velocità (non conta se è fermo a terra)
+
+-- Gettone d'Oro: forziere d'oro che resta GOLD_LIFETIME secondi; lo prende il primo che lo tocca.
+-- Per GOLD_DAYS giorni reali (anche a gioco chiuso): veicoli e Forza a prezzo 0 e monete x2.
+-- Quello che compri resta tuo. Un altro Gettone mentre è attivo aggiunge altri GOLD_DAYS giorni.
+Config.GOLD_LIFETIME = 60
+Config.GOLD_DAYS = 7
+Config.GOLD_COIN_FACTOR = 2
+Config.GOLD_LAYER_CHANCE = 1 / 500 -- possibilità in più a ogni strato finito...
+Config.GOLD_LAYER_MIN = 10 -- ...dallo strato 10 in su
+
+-- Suoni degli eventi: ID della Sound Library (o di un file Kenney caricato), per esempio "rbxassetid://123".
+-- Vuoto = nessun suono. Gli ID si scelgono in Studio (vedi PROVA_STUDIO.md).
+Config.SOUNDS = {
+	rumble = "", -- rombo prima di ogni evento
+	creature = "", -- la creatura esce dal buco
+	creatureHit = "", -- creatura colpita
+	gold = "", -- Gettone d'Oro trovato
+}
 
 -- Oggetti da buttare. "vehicle" è il livello di veicolo che serve per portarlo.
 -- Gli oggetti più grandi stanno più lontani dal buco (minR e maxR = distanza dal centro).
@@ -70,11 +103,11 @@ Config.REBIRTH_COIN_BONUS = 0.5
 
 -- Premi in minuti di gioco (x minuteValue del veicolo attuale)
 Config.CHEST_MINUTES = { 0.3, 1.0 } -- tesoro dal buco, poi x bonus di strato, rinascite e Reperti
-Config.CREATURE_MINUTES = 2 -- (per la creatura, non ancora fatta)
+Config.CREATURE_MINUTES = 2 -- creatura sconfitta: in tutto, divisi tra chi l'ha colpita
 Config.MINER_CHEST_MINUTES = 3 -- (per la Cassa del Minatore, non ancora fatta)
 Config.MISSION_MINUTES = 5 -- (per le missioni, non ancora fatte)
 Config.STREAK = { 1, 2, "Relic", 5, 7, 10, "RelicEpic" } -- (per la serie giornaliera, non ancora fatta)
-Config.GOLD_TOKEN_CHANCE = 1 / 2000 -- (per il Gettone d'Oro, non ancora fatto)
+Config.GOLD_TOKEN_CHANCE = 1 / 2000 -- Gettone d'Oro: possibilità a ogni evento dal buco
 
 -- Reperti: 30 oggetti da collezione. Ognuno diverso dà +2% di monete per sempre.
 -- Un doppione diventa monete: minuti di gioco del veicolo attuale, x rinascite.
@@ -108,6 +141,18 @@ Config.TEST_START_VEHICLE = 0
 
 -- Solo per i test: eventi dal buco ogni 10 secondi e sempre un Reperto. false = normale.
 Config.TEST_RELIC_EVENTS = false
+
+-- Solo per i test: menu di prova in Studio (pulsante "TEST" a destra) per dare monete, scegliere il veicolo,
+-- far uscire subito un evento, togliere il Gettone e accendere i tempi [TEMPI] nell'Output.
+-- Funziona solo in Studio: anche se resta true per sbaglio, nel gioco pubblicato non fa niente.
+Config.TEST_MENU = false
+
+-- Solo per i test: eventi dal buco ogni 10 secondi e sempre questo. "" = normale.
+-- Valori: "Tesoro", "Reperto", "Creatura", "Gettone".
+Config.TEST_EVENT = ""
+
+-- Solo per i test: scrive nell'Output di Studio quale evento esce e, ogni 100 eventi, quanti per tipo.
+Config.DEBUG_EVENTS = false
 
 -- Solo per i test: scrive nell'Output di Studio i tempi di ogni giro (andata, ritorno, totale).
 Config.DEBUG_TIMING = false

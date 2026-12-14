@@ -78,3 +78,66 @@ Vale quanto scritto sopra: in un luogo non pubblicato l'Output dice "DataStore n
 
 ## Cosa scrivermi
 Le righe che non vanno, eventuali righe rosse dell'Output, e se la Forza al livello 10 ti sembra troppa o troppo poca.
+
+# Prova degli eventi dal buco, creatura e Gettone d'Oro (A6)
+
+Stessa preparazione di sopra (`rojo serve`, Connect, Output aperto). Valori in `buco/src/shared/Config.luau`, in fondo. Alla fine rimetti `TEST_MENU = false`, `TEST_EVENT = ""`, `DEBUG_EVENTS = false` e i valori di test a 0.
+
+## Scorciatoia: il menu di prova
+Invece di cambiare tanti valori, in Config metti solo `Config.TEST_MENU = true`, poi Play. A destra compare un pulsante rosso **TEST** che apre un pannello con:
+- **Monete**: +1000, +10000, +100000.
+- **Veicolo**: da 1 · Mani a 5 · GruGigante, subito (cambia anche la velocità).
+- **Evento dal buco, subito**: Creatura, Gettone, Tesoro, Reperto (con rombo e scossa come quelli veri).
+- **Togli Gettone d'Oro**: per riprovare il negozio a prezzo pieno.
+- **Tempi [TEMPI]**: accende o spegne le righe dei tempi nell'Output.
+
+Il menu funziona solo in Studio: anche se `TEST_MENU` resta true per sbaglio, nel gioco pubblicato non compare e il server ignora i comandi. Rimettilo comunque a `false` quando hai finito.
+- [ ] Con `TEST_MENU = true` il pulsante TEST c'è e ogni pulsante del pannello fa quello che dice.
+- [ ] Con `TEST_MENU = false` il pulsante TEST non c'è.
+
+Con il menu puoi fare le prove 2 e 3 qui sotto senza `TEST_EVENT`, `TEST_START_VEHICLE` e `TEST_START_COINS`: usa i pulsanti Veicolo ed Evento.
+
+Le percentuali (70% tesoro, 20% Reperto, 10% creatura, Gettone 1 su 2.000) sono già state controllate fuori da Studio su 200.000 eventi simulati: qui si guarda che ogni evento funzioni e sia bello da vedere.
+
+## 1. Annuncio e percentuali (2 minuti)
+In Config metti `Config.DEBUG_EVENTS = true`, poi Play.
+- [ ] Nell'Output, appena parte, c'è una riga `[EVENTI] prova su 100 estrazioni: Tesoro ..., Reperto ..., Creatura ..., Gettone ...` con numeri vicini a 70, 20, 10, 0.
+- [ ] Entro 1-2 minuti: la camera trema, in alto compare "Qualcosa esce dal buco…", sul fondo del buco si vede un lampo; un secondo e mezzo dopo esce l'evento.
+
+## 2. Creatura (5 minuti)
+In Config metti `Config.TEST_EVENT = "Creatura"` e `Config.TEST_START_VEHICLE = 2` (Carriola), poi Play.
+- [ ] Ogni 10 secondi circa una creatura scura con occhi gialli salta fuori dal buco e compare "Una creatura esce dal buco! Colpiscila 5 volte...".
+- [ ] Se la creatura di prima è ancora fuori, al suo posto esce un tesoro (mai due creature insieme).
+- [ ] Ti insegue, ma correndo riesci a scappare. Non ti fa danni e non ti uccide.
+- [ ] Prendi un sasso o un barile e lasciati raggiungere: l'oggetto ti cade, la camera trema un attimo, compare "La creatura ti ha fatto cadere: ...".
+- [ ] Lanciale addosso oggetti (F): a ogni colpo diventa bianca per un attimo e compare "Creatura colpita! 1/5", "2/5"...
+- [ ] Al quinto colpo torna nel buco, compaiono "La creatura scappa nel buco!" e poi "Premio per i colpi alla creatura: +N monete" (con la Carriola circa 140 monete).
+- [ ] Se non la colpisci, dopo 20 secondi torna nel buco da sola: "La creatura è tornata nel buco da sola", nessun premio.
+- [ ] Non cammina sopra il buco e non esce dalla mappa.
+- [ ] Facoltativo, 2 giocatori (Test > Clients and Servers): colpite entrambi; il premio è diviso in base ai colpi di ciascuno.
+- Scrivimi se è troppo veloce o troppo lenta, e se 5 colpi sono troppi o pochi.
+
+## 3. Gettone d'Oro (5 minuti)
+In Config metti `Config.TEST_EVENT = "Gettone"` (rimetti `TEST_START_VEHICLE = 0`) e `Config.TEST_START_COINS = 0`, poi Play.
+- [ ] Ogni 10 secondi esce dal buco un forziere d'oro con un fascio di luce alto, visibile da lontano; compare "UN FORZIERE D'ORO esce dal buco!".
+- [ ] Toccandolo: "<nome> ha trovato il GETTONE D'ORO!", la camera trema, piovono monete finte sopra il buco; poi "Negozio gratis e monete ×2 per 7 giorni!".
+- [ ] Sotto il contatore compare il timer "Gettone d'Oro: 6 g 23 h" (o simile).
+- [ ] Nel negozio veicoli e Forza dicono "Gratis" e si comprano anche con 0 monete. La rinascita invece costa sempre le sue monete.
+- [ ] A sinistra "Monete ×2.00"; un sasso dà 4 monete invece di 2.
+- [ ] Nella Bacheca dei Reperti, in alto a destra, "Gettoni d'Oro trovati: 1". Toccandone un altro il numero sale e il timer aggiunge altri 7 giorni.
+- [ ] Se non lo tocchi, sparisce dopo 60 secondi insieme al fascio di luce.
+
+## 4. Tesori e Reperti
+- [ ] Con `TEST_EVENT = "Tesoro"` esce un tesoro ogni 10 secondi, come prima.
+- [ ] Con `TEST_EVENT = "Reperto"` esce un Reperto ogni 10 secondi, come nella prova A5.
+
+## 5. Suoni (facoltativo, quando hai tempo)
+I suoni sono pronti nel codice ma vuoti. Nel Toolbox di Studio, scheda Audio, filtro creatore "Roblox", cerca le parole qui sotto, scegli un suono, copia il suo ID e scrivilo in `Config.SOUNDS` come `"rbxassetid://NUMERO"`:
+- `rumble`: cerca "rumble" (il rombo prima di ogni evento).
+- `creature`: cerca "monster growl cute" o "creature" (la creatura esce).
+- `creatureHit`: cerca "boing" o "bonk" (creatura colpita).
+- `gold`: cerca "magic win" o "treasure" (Gettone trovato).
+Poi scrivimi gli ID: li segno anche nel documento degli asset.
+
+## Cosa scrivermi
+Le righe che non vanno, eventuali righe rosse dell'Output, e come ti sono sembrate creatura e Gettone (troppo, poco, divertente o no).

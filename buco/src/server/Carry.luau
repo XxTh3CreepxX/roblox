@@ -137,6 +137,8 @@ local function release(player: Player, throwIt: boolean)
 	end
 	model:SetAttribute("Carrier", nil)
 	model:SetAttribute("ThrownBy", player.UserId)
+	model:SetAttribute("Thrown", throwIt) -- lanciato davvero (conta per colpire la creatura) o solo lasciato cadere
+	model:SetAttribute("HitCreature", nil) -- un oggetto rilanciato può colpire di nuovo
 
 	local root = getRoot(player)
 	if root then
