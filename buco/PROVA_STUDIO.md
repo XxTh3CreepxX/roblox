@@ -19,6 +19,11 @@ Segna per ogni riga OK oppure cosa non va.
 - [ ] Se cadi nel buco vieni sputato fuori vicino a dove nasci.
 - [ ] Nell'Output non ci sono righe rosse (copiane il testo se ci sono).
 
+### Salvataggio automatico (ogni server gioca da solo, 1-4 giocatori)
+Il gioco salva da solo ogni 60 secondi e quando esci. In Studio il salvataggio funziona solo se il luogo è pubblicato e "Enable Studio Access to API Services" è attivo; senza, nell'Output vedi "DataStore non disponibile" ed è normale. Non pubblicare solo per questa prova: segna se vedi quel messaggio e basta.
+- [ ] Con monete e un veicolo comprato, stop e Play di nuovo: se il salvataggio è attivo li ritrovi. Altrimenti segna solo il messaggio nell'Output.
+- [ ] Facoltativo: Test > Clients and Servers > 2 giocatori, controlla che entrambi lancino e vedano lo stesso contatore del buco (è uno solo per server).
+
 ## Parte 2: tempi di viaggio per i 5 oggetti
 Per ogni oggetto usa il veicolo giusto. Ferma Play, cambia in Config `Config.TEST_START_VEHICLE` (1 = Mani, 2 = Carriola, 3 = Pickup, 4 = Camion, 5 = Gru gigante), premi Play.
 Per ogni oggetto: raccogli e lancia nel buco **4 oggetti dello stesso tipo di fila**, prendendo sempre quello più vicino al buco. Nell'Output copia le righe `[TEMPI]` (la prima di ogni tipo non conta).

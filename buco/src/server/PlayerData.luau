@@ -133,6 +133,16 @@ Players.PlayerRemoving:Connect(function(player)
 	loadFailed[player] = nil
 end)
 
+-- Salvataggio automatico: ogni 60 secondi, così un crash non fa perdere i progressi.
+task.spawn(function()
+	while true do
+		task.wait(60)
+		for _, player in Players:GetPlayers() do
+			PlayerData.save(player)
+		end
+	end
+end)
+
 game:BindToClose(function()
 	for _, player in Players:GetPlayers() do
 		PlayerData.save(player)
