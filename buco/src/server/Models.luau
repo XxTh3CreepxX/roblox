@@ -106,7 +106,7 @@ local builders = {}
 
 -- Masso low-poly: tre blocchi ruotati che si compenetrano, con un po' di muschio in cima.
 builders.Rock = function(_tier, model)
-	local s = 2.6 + math.random() * 1.4
+	local s = 1.7 + math.random() * 0.8 -- un sasso che una persona riesce a portare in braccio
 	local body = block({ Name = "Corpo", Size = Vector3.new(s, s * 0.78, s * 1.1), Color = vary(C.rock), Material = Enum.Material.Slate }, model,
 		CFrame.Angles(math.rad(math.random(-8, 8)), math.rad(math.random(0, 90)), math.rad(math.random(-8, 8))))
 	for i = 1, 2 do
@@ -314,90 +314,163 @@ function Models.lamp(position: Vector3, parent: Instance)
 end
 
 -- Veicoli visibili -------------------------------------------------------------------
--- Costruiti intorno al giocatore: origine = terreno sotto i suoi piedi, davanti = -Z.
--- Sono solo grafica: niente collisioni, niente peso, saldati al personaggio da Vehicles.
+-- Costruiti con l'origine sul terreno, davanti = -Z. Sono solo grafica (niente collisioni, niente peso),
+-- saldati al personaggio da Vehicles. Ogni veicolo dice come si usa:
+--   attributo "Posa": "spingi" (Carriola: il giocatore cammina dietro e tiene le stanghe)
+--                     "guida" (motore: il giocatore siede sulla parte "Sedile" e guida)
+--   Attachment "Carico" (Modo "pianale"): l'oggetto si appoggia lì sopra (cassone, vasca)
+--   Attachment "Gancio" (Modo "gancio"): l'oggetto resta appeso al cavo sotto quel punto
+--   attributo "Ruota" su una parte = raggio: il client la fa girare quando il veicolo si muove.
 
 local vehicleBuilders = {}
 
+local function rolling(part: BasePart, radius: number)
+	part:SetAttribute("Ruota", radius)
+end
+
+-- Ruota che gira: pneumatico, cerchione e bulloni nello stesso gruppo (asse X).
+local function rollingWheel(parent: Instance, position: Vector3, diameter: number, width: number, hub: Color3?)
+	local tyre = cylinder({ Name = "Ruota", Size = Vector3.new(width, diameter, diameter), Color = C.ink, Material = Enum.Material.Rubber }, parent, CFrame.new(position))
+	local rim = cylinder({ Name = "Cerchione", Size = Vector3.new(width + 0.1, diameter * 0.55, diameter * 0.55), Color = hub or C.cream, Material = Enum.Material.Metal }, parent, CFrame.new(position))
+	-- Un raggio scuro sul cerchione: così si vede che la ruota gira.
+	local spoke = block({ Name = "Raggio", Size = Vector3.new(width + 0.15, diameter * 0.5, diameter * 0.12), Color = C.inkSoft }, parent, CFrame.new(position))
+	rolling(tyre, diameter / 2)
+	rolling(rim, diameter / 2)
+	rolling(spoke, diameter / 2)
+end
+
+local function point(parent: BasePart, name: string, worldPosition: Vector3, mode: string)
+	local a = Instance.new("Attachment")
+	a.Name = name
+	a.Position = parent.CFrame:PointToObjectSpace(worldPosition)
+	a:SetAttribute("Modo", mode)
+	a.Parent = parent
+	return a
+end
+
+local GLASS = { Color = Color3.fromRGB(70, 110, 150), Material = Enum.Material.Glass, Transparency = 0.45, Reflectance = 0.2 }
+local function glass(name: string, size: Vector3, parent: Instance, cf: CFrame): BasePart
+	return block({ Name = name, Size = size, Color = GLASS.Color, Material = GLASS.Material, Transparency = GLASS.Transparency, Reflectance = GLASS.Reflectance }, parent, cf)
+end
+
+-- Sedile con schienale e volante davanti. seatTop = altezza del cuscino.
+local function seat(model: Model, z: number, seatTop: number, wheelZ: number)
+	block({ Name = "Sedile", Size = Vector3.new(2.6, 0.5, 2.2), Color = C.inkSoft, Material = Enum.Material.Fabric }, model, CFrame.new(0, seatTop - 0.25, z))
+	block({ Name = "Schienale", Size = Vector3.new(2.6, 2.4, 0.5), Color = C.inkSoft, Material = Enum.Material.Fabric }, model, CFrame.new(0, seatTop + 1.1, z + 1.2) * CFrame.Angles(math.rad(-10), 0, 0))
+	cylinder({ Name = "Volante", Size = Vector3.new(0.25, 1.6, 1.6), Color = C.ink }, model, CFrame.new(0, seatTop + 1.4, wheelZ) * CFrame.Angles(0, math.rad(90), 0) * CFrame.Angles(0, 0, math.rad(-30)))
+	block({ Name = "Piantone", Size = Vector3.new(0.2, 0.2, 1.4), Color = C.ink }, model, CFrame.new(0, seatTop + 0.9, wheelZ - 0.5) * CFrame.Angles(math.rad(30), 0, 0))
+	model:SetAttribute("Posa", "guida")
+	model:SetAttribute("SedileY", seatTop)
+	model:SetAttribute("SedileZ", z)
+end
+
 vehicleBuilders.Carriola = function(model: Model)
 	local paint = C.coral
-	block({ Name = "Fondo", Size = Vector3.new(3, 0.3, 3.4), Position = Vector3.new(0, 1.9, -3.7), Color = paint }, model)
+	local dz = -1 -- la carriola sta davanti al giocatore, che la spinge dalle stanghe
+	local tray = block({ Name = "Fondo", Size = Vector3.new(3, 0.3, 3.4), Position = Vector3.new(0, 1.9, -3.7 + dz), Color = paint, Material = Enum.Material.Metal }, model)
 	for _, x in { -1, 1 } do
-		block({ Name = "Sponda", Size = Vector3.new(0.3, 1.4, 3.4), Color = paint }, model, CFrame.new(x * 1.65, 2.55, -3.7) * CFrame.Angles(0, 0, math.rad(-x * 14)))
-		block({ Name = "Manico", Size = Vector3.new(0.3, 0.3, 3.6), Color = C.wood, Material = Enum.Material.Wood }, model, CFrame.new(x * 1.1, 2.3, -1.6) * CFrame.Angles(math.rad(-10), 0, 0))
-		block({ Name = "Impugnatura", Size = Vector3.new(0.4, 0.4, 0.7), Color = C.ink }, model, CFrame.new(x * 1.1, 2.62, 0.05) * CFrame.Angles(math.rad(-10), 0, 0))
-		block({ Name = "Piedino", Size = Vector3.new(0.3, 1.6, 0.3), Position = Vector3.new(x * 1.1, 1, -2.4), Color = C.ink }, model)
+		block({ Name = "Sponda", Size = Vector3.new(0.3, 1.4, 3.4), Color = paint, Material = Enum.Material.Metal }, model, CFrame.new(x * 1.65, 2.55, -3.7 + dz) * CFrame.Angles(0, 0, math.rad(-x * 14)))
+		block({ Name = "Manico", Size = Vector3.new(0.3, 0.3, 3.6), Color = C.wood, Material = Enum.Material.Wood }, model, CFrame.new(x * 1.1, 2.3, -1.6 + dz) * CFrame.Angles(math.rad(-10), 0, 0))
+		block({ Name = "Impugnatura", Size = Vector3.new(0.4, 0.4, 0.7), Color = C.ink, Material = Enum.Material.Rubber }, model, CFrame.new(x * 1.1, 2.62, 0.05 + dz) * CFrame.Angles(math.rad(-10), 0, 0))
+		block({ Name = "Piedino", Size = Vector3.new(0.3, 1.6, 0.3), Position = Vector3.new(x * 1.1, 1, -2.4 + dz), Color = C.ink }, model)
 	end
-	block({ Name = "Sponda", Size = Vector3.new(3.6, 1.4, 0.3), Color = paint }, model, CFrame.new(0, 2.55, -5.5) * CFrame.Angles(math.rad(14), 0, 0))
-	block({ Name = "Sponda", Size = Vector3.new(3.6, 1.4, 0.3), Color = paint }, model, CFrame.new(0, 2.55, -1.9) * CFrame.Angles(math.rad(-14), 0, 0))
-	wheel(model, Vector3.new(0, 0.95, -5.6), 1.9, 0.7)
+	block({ Name = "Sponda", Size = Vector3.new(3.6, 1.4, 0.3), Color = paint, Material = Enum.Material.Metal }, model, CFrame.new(0, 2.55, -5.5 + dz) * CFrame.Angles(math.rad(14), 0, 0))
+	block({ Name = "Sponda", Size = Vector3.new(3.6, 1.4, 0.3), Color = paint, Material = Enum.Material.Metal }, model, CFrame.new(0, 2.55, -1.9 + dz) * CFrame.Angles(math.rad(-14), 0, 0))
+	rollingWheel(model, Vector3.new(0, 0.95, -5.6 + dz), 1.9, 0.7)
+	point(tray, "Carico", Vector3.new(0, 2.05, -3.7 + dz), "pianale")
+	model:SetAttribute("Posa", "spingi")
 end
 
 vehicleBuilders.Pickup = function(model: Model)
 	local paint = C.sky
 	local dark = paint:Lerp(Color3.new(0, 0, 0), 0.35)
-	block({ Name = "Telaio", Size = Vector3.new(7.4, 1.4, 13.4), Position = Vector3.new(0, 1.9, -0.8), Color = paint }, model)
-	block({ Name = "Fascia", Size = Vector3.new(7.5, 0.4, 13.5), Position = Vector3.new(0, 1.3, -0.8), Color = dark }, model)
+	local frame = block({ Name = "Telaio", Size = Vector3.new(7.4, 1.4, 15), Position = Vector3.new(0, 1.9, 0), Color = paint, Material = Enum.Material.Metal }, model)
+	block({ Name = "Fascia", Size = Vector3.new(7.5, 0.4, 15.1), Position = Vector3.new(0, 1.3, 0), Color = dark }, model)
 	for _, x in { -1, 1 } do
-		block({ Name = "Fiancata", Size = Vector3.new(0.5, 1.9, 13.4), Position = Vector3.new(x * 3.45, 3.5, -0.8), Color = paint }, model)
+		block({ Name = "Fiancata", Size = Vector3.new(0.5, 1.9, 15), Position = Vector3.new(x * 3.45, 3.5, 0), Color = paint, Material = Enum.Material.Metal }, model)
 		block({ Name = "Faro", Size = Vector3.new(1.3, 0.8, 0.2), Position = Vector3.new(x * 2.6, 3.4, -7.6), Color = C.goldLight, Material = Enum.Material.Neon }, model)
-		block({ Name = "Stop", Size = Vector3.new(0.9, 0.7, 0.2), Position = Vector3.new(x * 3, 3.4, 5.95), Color = C.coral, Material = Enum.Material.Neon }, model)
-		for _, z in { -5, 3 } do
-			wheel(model, Vector3.new(x * 3.75, 1.6, z), 3.2, 1.3)
+		block({ Name = "Stop", Size = Vector3.new(0.9, 0.7, 0.2), Position = Vector3.new(x * 3, 3.4, 7.55), Color = C.coral, Material = Enum.Material.Neon }, model)
+		for _, z in { -5, 4.4 } do
+			rollingWheel(model, Vector3.new(x * 3.75, 1.6, z), 3.2, 1.3)
 		end
 	end
-	block({ Name = "Cofano", Size = Vector3.new(7.4, 1.8, 4.4), Position = Vector3.new(0, 3.5, -5.4), Color = paint }, model)
+	block({ Name = "Cofano", Size = Vector3.new(7.4, 1.8, 4.4), Position = Vector3.new(0, 3.5, -5.4), Color = paint, Material = Enum.Material.Metal }, model)
 	block({ Name = "Griglia", Size = Vector3.new(4, 1, 0.2), Position = Vector3.new(0, 3.3, -7.65), Color = C.ink }, model)
-	block({ Name = "Paraurti", Size = Vector3.new(7.8, 0.7, 0.6), Position = Vector3.new(0, 2.1, -7.8), Color = C.cream }, model)
-	block({ Name = "Parabrezza", Size = Vector3.new(6.6, 2.2, 0.25), Color = Color3.fromRGB(70, 110, 150), Material = Enum.Material.Glass, Transparency = 0.35, Reflectance = 0.2 }, model, CFrame.new(0, 5.4, -3.1) * CFrame.Angles(math.rad(-18), 0, 0))
-	block({ Name = "Rollbar", Size = Vector3.new(7, 0.5, 0.5), Position = Vector3.new(0, 6, 1.8), Color = C.ink }, model)
+	block({ Name = "Paraurti", Size = Vector3.new(7.8, 0.7, 0.6), Position = Vector3.new(0, 2.1, -7.8), Color = C.cream, Material = Enum.Material.Metal }, model)
+	glass("Parabrezza", Vector3.new(6.6, 2.2, 0.25), model, CFrame.new(0, 5.4, -3.1) * CFrame.Angles(math.rad(-18), 0, 0))
+	block({ Name = "Rollbar", Size = Vector3.new(7, 0.5, 0.5), Position = Vector3.new(0, 6, 1.8), Color = C.ink, Material = Enum.Material.Metal }, model)
 	for _, x in { -3.2, 3.2 } do
-		block({ Name = "Rollbar", Size = Vector3.new(0.5, 2.2, 0.5), Position = Vector3.new(x, 5, 1.8), Color = C.ink }, model)
+		block({ Name = "Rollbar", Size = Vector3.new(0.5, 2.2, 0.5), Position = Vector3.new(x, 5, 1.8), Color = C.ink, Material = Enum.Material.Metal }, model)
 	end
-	block({ Name = "Sponda", Size = Vector3.new(7.4, 1.9, 0.4), Position = Vector3.new(0, 3.5, 5.7), Color = paint }, model)
+	-- Cassone dietro alla cabina: pavimento del telaio, sponda posteriore.
+	block({ Name = "Sponda", Size = Vector3.new(7.4, 1.9, 0.4), Position = Vector3.new(0, 3.5, 7.3), Color = paint, Material = Enum.Material.Metal }, model)
+	block({ Name = "Paratia", Size = Vector3.new(6.4, 1.9, 0.3), Position = Vector3.new(0, 3.5, 2.1), Color = dark, Material = Enum.Material.Metal }, model)
+	seat(model, -0.6, 4, -2.3)
+	point(frame, "Carico", Vector3.new(0, 2.6, 4.7), "pianale")
 end
 
 vehicleBuilders.Camion = function(model: Model)
 	local paint = C.hazard
-	block({ Name = "Telaio", Size = Vector3.new(8.6, 1.4, 18), Position = Vector3.new(0, 2.4, 0), Color = C.inkSoft }, model)
-	block({ Name = "Cabina", Size = Vector3.new(8.6, 3.8, 4.6), Position = Vector3.new(0, 4.9, -6.8), Color = paint }, model)
-	block({ Name = "Griglia", Size = Vector3.new(5, 1.6, 0.2), Position = Vector3.new(0, 4.4, -9.15), Color = C.ink }, model)
-	block({ Name = "Paraurti", Size = Vector3.new(9, 0.8, 0.7), Position = Vector3.new(0, 2.6, -9.3), Color = C.ink }, model)
-	block({ Name = "Lampeggiante", Size = Vector3.new(0.8, 0.6, 0.8), Position = Vector3.new(0, 7.1, -6.8), Color = C.coral, Material = Enum.Material.Neon }, model)
+	block({ Name = "Telaio", Size = Vector3.new(8.6, 1.4, 20), Position = Vector3.new(0, 2.4, 0.5), Color = C.inkSoft, Material = Enum.Material.Metal }, model)
+	-- Cabina vuota dentro: pavimento, tetto, parete dietro, cruscotto, vetri e portiere.
+	block({ Name = "Tetto", Size = Vector3.new(8.6, 0.4, 4.8), Position = Vector3.new(0, 7, -6.9), Color = paint, Material = Enum.Material.Metal }, model)
+	block({ Name = "Retro", Size = Vector3.new(8.6, 3.8, 0.4), Position = Vector3.new(0, 5, -4.7), Color = paint, Material = Enum.Material.Metal }, model)
+	block({ Name = "Cruscotto", Size = Vector3.new(8.6, 1.6, 0.6), Position = Vector3.new(0, 3.9, -9), Color = paint, Material = Enum.Material.Metal }, model)
+	glass("Parabrezza", Vector3.new(8.2, 2.2, 0.2), model, CFrame.new(0, 5.8, -9.05))
 	for _, x in { -1, 1 } do
-		block({ Name = "Faro", Size = Vector3.new(1.4, 0.9, 0.2), Position = Vector3.new(x * 3.2, 5, -9.15), Color = C.goldLight, Material = Enum.Material.Neon }, model)
-		block({ Name = "Fiancata", Size = Vector3.new(0.5, 2.4, 5), Position = Vector3.new(x * 4.05, 4.3, -2), Color = paint }, model)
-		for _, z in { -6.2, 3, 7.2 } do
-			wheel(model, Vector3.new(x * 4.5, 2.1, z), 4.2, 1.6, C.inkSoft)
+		block({ Name = "Portiera", Size = Vector3.new(0.4, 1.8, 4.6), Position = Vector3.new(x * 4.1, 4, -6.9), Color = paint, Material = Enum.Material.Metal }, model)
+		glass("Finestrino", Vector3.new(0.2, 2, 4.2), model, CFrame.new(x * 4.1, 5.9, -6.9))
+		block({ Name = "Specchio", Size = Vector3.new(0.3, 1.2, 0.8), Position = Vector3.new(x * 4.7, 5.8, -8.6), Color = C.ink }, model)
+	end
+	block({ Name = "Griglia", Size = Vector3.new(5, 1.6, 0.2), Position = Vector3.new(0, 4.4, -9.35), Color = C.ink }, model)
+	block({ Name = "Paraurti", Size = Vector3.new(9, 0.8, 0.7), Position = Vector3.new(0, 2.6, -9.6), Color = C.ink, Material = Enum.Material.Metal }, model)
+	block({ Name = "Lampeggiante", Size = Vector3.new(0.8, 0.6, 0.8), Position = Vector3.new(0, 7.5, -6.8), Color = C.coral, Material = Enum.Material.Neon }, model)
+	for _, x in { -1, 1 } do
+		block({ Name = "Faro", Size = Vector3.new(1.4, 0.9, 0.2), Position = Vector3.new(x * 3.2, 4.2, -9.35), Color = C.goldLight, Material = Enum.Material.Neon }, model)
+		for _, z in { -6.2, 4.4, 8.6 } do
+			rollingWheel(model, Vector3.new(x * 4.5, 2.1, z), 4.2, 1.6, C.inkSoft)
 		end
 	end
-	cylinder({ Name = "Scarico", Size = Vector3.new(4.2, 0.6, 0.6), Color = C.stone, Material = Enum.Material.Metal }, model, CFrame.new(3.6, 6.9, -4.2) * UPRIGHT)
-	-- Cassone ribaltabile dietro al guidatore, con fascia scura.
-	block({ Name = "Cassone", Size = Vector3.new(8.6, 4.2, 8), Position = Vector3.new(0, 5.2, 5), Color = paint }, model)
-	block({ Name = "Fascia", Size = Vector3.new(8.7, 0.6, 8.1), Position = Vector3.new(0, 6.6, 5), Color = C.ink }, model)
-	block({ Name = "Bordo", Size = Vector3.new(8.8, 0.4, 8.2), Position = Vector3.new(0, 7.4, 5), Color = paint:Lerp(Color3.new(0, 0, 0), 0.2) }, model)
+	cylinder({ Name = "Scarico", Size = Vector3.new(4.2, 0.6, 0.6), Color = C.stone, Material = Enum.Material.Metal }, model, CFrame.new(3.6, 7.3, -4.2) * UPRIGHT)
+	-- Cassone aperto dietro: pavimento, due sponde e la parete davanti. Dietro è aperto.
+	local bed = block({ Name = "Cassone", Size = Vector3.new(8.6, 0.4, 14), Position = Vector3.new(0, 3.3, 3.3), Color = paint:Lerp(C.inkSoft, 0.3), Material = Enum.Material.DiamondPlate }, model)
+	for _, x in { -1, 1 } do
+		block({ Name = "Sponda", Size = Vector3.new(0.4, 2.6, 14), Position = Vector3.new(x * 4.1, 4.8, 3.3), Color = paint, Material = Enum.Material.Metal }, model)
+	end
+	block({ Name = "Sponda", Size = Vector3.new(8.6, 3, 0.4), Position = Vector3.new(0, 5, -3.7), Color = paint, Material = Enum.Material.Metal }, model)
+	seat(model, -6.2, 4.6, -7.9)
+	point(bed, "Carico", Vector3.new(0, 3.5, 3.6), "pianale")
 end
 
 vehicleBuilders.GruGigante = function(model: Model)
 	local paint = C.hazard
 	for _, x in { -1, 1 } do
 		block({ Name = "Cingolo", Size = Vector3.new(2.4, 2.6, 14), Position = Vector3.new(x * 4.4, 1.3, 0), Color = C.ink, Material = Enum.Material.DiamondPlate }, model)
-		for _, z in { -5.5, 0, 5.5 } do
-			cylinder({ Name = "Rullo", Size = Vector3.new(2.5, 1.8, 1.8), Color = C.stone }, model, CFrame.new(x * 4.4, 1.3, z))
+		for _, z in { -5.5, -2.75, 0, 2.75, 5.5 } do
+			local roller = cylinder({ Name = "Rullo", Size = Vector3.new(2.5, 1.8, 1.8), Color = C.stone, Material = Enum.Material.Metal }, model, CFrame.new(x * 4.4, 1.3, z))
+			rolling(roller, 0.9)
+			local bolt = block({ Name = "Raggio", Size = Vector3.new(2.55, 1.5, 0.25), Color = C.inkSoft }, model, CFrame.new(x * 4.4, 1.3, z))
+			rolling(bolt, 0.9)
 		end
 	end
-	block({ Name = "Base", Size = Vector3.new(7, 1.6, 10), Position = Vector3.new(0, 2.9, 0), Color = C.inkSoft }, model)
-	block({ Name = "Torretta", Size = Vector3.new(8, 3, 7), Position = Vector3.new(0, 5, 2.6), Color = paint }, model)
-	block({ Name = "Vetro", Size = Vector3.new(6, 1.6, 0.25), Position = Vector3.new(0, 6.9, -0.9), Color = Color3.fromRGB(70, 110, 150), Material = Enum.Material.Glass, Transparency = 0.35 }, model)
-	block({ Name = "Contrappeso", Size = Vector3.new(7, 3.2, 2.6), Position = Vector3.new(0, 5.6, 7.3), Color = C.ink }, model)
+	block({ Name = "Base", Size = Vector3.new(7, 1.6, 10), Position = Vector3.new(0, 2.9, 0), Color = C.inkSoft, Material = Enum.Material.Metal }, model)
+	block({ Name = "Torretta", Size = Vector3.new(8, 3, 7), Position = Vector3.new(0, 5, 2.6), Color = paint, Material = Enum.Material.Metal }, model)
+	-- Cabina dell'operatore sopra la torretta: vetri davanti e ai lati, tetto.
+	glass("Vetro", Vector3.new(5.6, 2.8, 0.2), model, CFrame.new(0, 8, -0.8))
+	for _, x in { -1, 1 } do
+		glass("Vetro", Vector3.new(0.2, 2.8, 3), model, CFrame.new(x * 2.8, 8, 0.7))
+		block({ Name = "Montante", Size = Vector3.new(0.3, 3, 0.3), Position = Vector3.new(x * 2.8, 8, -0.8), Color = C.ink }, model)
+	end
+	block({ Name = "Tetto", Size = Vector3.new(6, 0.3, 3.4), Position = Vector3.new(0, 9.55, 0.7), Color = paint, Material = Enum.Material.Metal }, model)
+	block({ Name = "Contrappeso", Size = Vector3.new(7, 3.2, 2.6), Position = Vector3.new(0, 5.6, 7.3), Color = C.ink, Material = Enum.Material.Metal }, model)
 	for i = -1, 1, 2 do
 		block({ Name = "Strisce", Size = Vector3.new(0.6, 3.25, 2.65), Position = Vector3.new(i * 2, 5.6, 7.3), Color = paint }, model)
 	end
 	-- Traliccio: quattro montanti con traversi a zig-zag.
-	local mastTop = 30
+	local mastTop = 34
 	for _, x in { -1.2, 1.2 } do
 		for _, z in { 3.4, 5.8 } do
-			block({ Name = "Traliccio", Size = Vector3.new(0.5, mastTop - 6, 0.5), Position = Vector3.new(x, (mastTop + 6) / 2, z), Color = paint }, model)
+			block({ Name = "Traliccio", Size = Vector3.new(0.5, mastTop - 6, 0.5), Position = Vector3.new(x, (mastTop + 6) / 2, z), Color = paint, Material = Enum.Material.Metal }, model)
 		end
 	end
 	for y = 9, mastTop - 2, 4 do
@@ -405,17 +478,21 @@ vehicleBuilders.GruGigante = function(model: Model)
 		block({ Name = "Traverso", Size = Vector3.new(2.6, 0.3, 0.3), Color = paint }, model, CFrame.new(0, y, 3.4) * CFrame.Angles(0, 0, math.rad(tilt)))
 		block({ Name = "Traverso", Size = Vector3.new(2.6, 0.3, 0.3), Color = paint }, model, CFrame.new(0, y, 5.8) * CFrame.Angles(0, 0, math.rad(-tilt)))
 	end
-	-- Braccio che sporge in avanti, cavo e gancio.
+	-- Braccio che sporge in avanti, carrucola, cavo e gancio (quando porti qualcosa il cavo scende fino all'oggetto).
+	local boom
 	for _, x in { -0.8, 0.8 } do
-		block({ Name = "Braccio", Size = Vector3.new(0.5, 0.5, 28), Position = Vector3.new(x, mastTop, -7.4), Color = paint }, model)
+		boom = block({ Name = "Braccio", Size = Vector3.new(0.5, 0.5, 28), Position = Vector3.new(x, mastTop, -7.4), Color = paint, Material = Enum.Material.Metal }, model)
 	end
 	for z = 4, -20, -4 do
 		block({ Name = "Traverso", Size = Vector3.new(1.6, 0.3, 0.3), Position = Vector3.new(0, mastTop, z), Color = paint }, model)
 	end
-	block({ Name = "Cavo", Size = Vector3.new(0.15, 9, 0.15), Position = Vector3.new(0, mastTop - 4.5, -20), Color = C.ink }, model)
-	block({ Name = "Gancio", Size = Vector3.new(1.4, 1.4, 1.4), Position = Vector3.new(0, mastTop - 9.5, -20), Color = paint }, model)
-	block({ Name = "Gancio", Size = Vector3.new(0.4, 1.4, 1.2), Position = Vector3.new(0, mastTop - 10.8, -20.3), Color = C.ink }, model)
+	cylinder({ Name = "Carrucola", Size = Vector3.new(0.6, 1.4, 1.4), Color = C.ink }, model, CFrame.new(0, mastTop - 0.6, -20))
+	block({ Name = "Cavo", Size = Vector3.new(0.15, 9, 0.15), Position = Vector3.new(0, mastTop - 5.2, -20), Color = C.ink }, model)
+	block({ Name = "Gancio", Size = Vector3.new(1.4, 1.4, 1.4), Position = Vector3.new(0, mastTop - 10.2, -20), Color = paint, Material = Enum.Material.Metal }, model)
+	block({ Name = "Gancio", Size = Vector3.new(0.4, 1.4, 1.2), Position = Vector3.new(0, mastTop - 11.5, -20.3), Color = C.ink, Material = Enum.Material.Metal }, model)
 	block({ Name = "Lampeggiante", Size = Vector3.new(0.8, 0.8, 0.8), Position = Vector3.new(0, mastTop + 0.7, 4.6), Color = C.coral, Material = Enum.Material.Neon }, model)
+	seat(model, 0.6, 7.3, -0.3)
+	point(boom :: BasePart, "Gancio", Vector3.new(0, mastTop - 1.3, -20), "gancio")
 end
 
 -- Restituisce il modello del veicolo (nil per le Mani), con origine sul terreno sotto il giocatore.
@@ -440,6 +517,16 @@ function Models.vehicle(id: string): Model?
 			d.CanQuery = false
 			d.Massless = true
 			d.CastShadow = true
+		end
+	end
+	-- Punto a terra sotto il veicolo: si muove con le parti (il pivot di un modello senza PrimaryPart no).
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			local ground = Instance.new("Attachment")
+			ground.Name = "Suolo"
+			ground.Position = d.CFrame:PointToObjectSpace(Vector3.zero)
+			ground.Parent = d
+			break
 		end
 	end
 	-- Polvere dietro quando corri (la accende Vehicles).

@@ -16,6 +16,8 @@ local Creature = require(script.Parent.Creature)
 local Events = require(ReplicatedStorage.Shared.Events)
 local Style = require(ReplicatedStorage.Shared.Style)
 local Vehicles = require(script.Parent.Vehicles)
+local Fill = require(script.Parent.Fill)
+local Showroom = require(script.Parent.Showroom)
 
 -- Messaggi tra server e client.
 local remotes = Instance.new("Folder")
@@ -47,6 +49,8 @@ local function notify(target: Player?, key: string, ...: any)
 end
 
 World.buildMap()
+Fill.init()
+Showroom.build()
 Carry.init(notify)
 Relics.init(notify)
 Creature.init(notify, World.objects)
@@ -95,6 +99,7 @@ local function applySpeed(player: Player)
 end
 
 local function onCharacter(player: Player, character: Model)
+	Carry.watchCharacter(character)
 	local humanoid = character:WaitForChild("Humanoid", 10) :: Humanoid?
 	if humanoid then
 		applySpeed(player)
@@ -232,8 +237,11 @@ task.spawn(function()
 					Hole.fill(model:GetAttribute("Tier"), thrower)
 					-- Effetto "inghiottito" per tutti (solo grafica, lo disegna il client).
 					notify(nil, "swallow", Vector3.new(position.X, 0, position.Z), model:GetAttribute("Tier"))
+					-- Non sparisce: cade sul cumulo in fondo al buco e ci affonda piano.
+					Fill.absorb(model :: Model)
+				else
+					model:Destroy()
 				end
-				model:Destroy()
 			end
 		end
 

@@ -6,6 +6,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Progress = require(ReplicatedStorage.Shared.Progress)
 local PlayerData = require(script.Parent.PlayerData)
 local Relics = require(script.Parent.Relics)
+local Fill = require(script.Parent.Fill)
 
 local Hole = {}
 
@@ -28,6 +29,8 @@ local function publish()
 	if counterLabel then
 		counterLabel.Text = string.format("▼ %d m ▼", shown)
 	end
+	-- Il cumulo nel buco sale insieme ai metri riempiti.
+	Fill.setProgress(1 - left / math.max(depth, 1))
 end
 
 -- Bonus di strato attuale del server (per i tesori).
@@ -64,6 +67,9 @@ function Hole.fill(tierIndex: number, player: Player?)
 
 	if left <= 0 then
 		notify(nil, "layer_done", layer)
+		-- Il cumulo pieno crolla nel vuoto: si riparte dal basso con lo strato nuovo.
+		notify(nil, "rumble")
+		Fill.collapse()
 		local relicLayer = layer % Config.LAYER_RELIC_EVERY == 0
 		for contributor in contributors do
 			if contributor.Parent then
