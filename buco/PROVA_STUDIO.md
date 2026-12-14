@@ -5,7 +5,7 @@ Lavora solo nella cartella `C:\Users\loren\Desktop\06 Progetti\roblox`. Non serv
 ## Preparazione (una volta)
 1. Apri un terminale in `...\roblox\buco` ed esegui `rojo serve`.
 2. In Roblox Studio crea un luogo **Baseplate** nuovo, apri il plugin Rojo e premi **Connect**.
-3. Apri `src/shared/Config.luau` e metti `Config.DEBUG_TIMING = true` (stampa i tempi nell'Output). Apri la finestra **Output** di Studio.
+3. Serve il codice della PR 7 (branch `claude/project-thread-y02fq8`), non solo main: senza, DEBUG_TIMING non esiste. Apri `buco/src/shared/Config.luau` (nella cartella roblox, non in Studio), vai in fondo al file, a circa riga 60, e cambia la riga `Config.DEBUG_TIMING = false` in `Config.DEBUG_TIMING = true` (è una riga già presente, sopra `return Config`, non una tabella). Salva: Rojo la aggiorna da solo. Apri la finestra **Output** di Studio.
 4. Premi **Play**.
 
 ## Parte 1: il gioco funziona? (5 minuti)
