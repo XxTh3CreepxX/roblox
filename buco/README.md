@@ -27,13 +27,15 @@ Per provare subito i veicoli grandi metti `Config.TEST_START_COINS = 10000` in `
 ## File
 
 - `default.project.json`: mappa delle cartelle su Roblox.
-- `src/shared/Config.luau`: tutti i numeri del gioco (oggetti, prezzi, metri, lancio, eventi).
+- `src/shared/Config.luau`: tutti i numeri del gioco (oggetti, prezzi, metri, lancio, eventi, Forza, rinascita, Reperti).
+- `src/shared/Progress.luau`: formule di prezzo della Forza, costo della rinascita e moltiplicatore delle monete.
 - `src/shared/Texts.luau`: testi in italiano e inglese.
 - `src/server/Main.server.luau`: collega tutto, negozio, controllo del buco, eventi.
 - `src/server/World.luau`: costruisce mappa, buco, oggetti e tesori con parti di Roblox (nessun asset esterno).
 - `src/server/Carry.luau`: raccogli e lancia.
 - `src/server/Hole.luau`: strati, metri che mancano, premi.
-- `src/server/PlayerData.luau`: monete, veicolo e metri salvati con DataStore.
+- `src/server/PlayerData.luau`: monete, veicolo, metri, Forza, rinascite e Reperti salvati con DataStore.
+- `src/server/Relics.luau`: estrazione dei Reperti, doppioni in monete, garanzia del Mitico.
 - `src/client/UI.client.luau`: contatore, avvisi, tasto Lancia, negozio, testi dei prompt.
 
 ## Limiti del prototipo (da fare)

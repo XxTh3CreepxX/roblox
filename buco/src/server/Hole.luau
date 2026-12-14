@@ -1,9 +1,11 @@
 -- Il buco senza fondo: strati da riempire, metri che mancano, premi.
--- Per ora lo stato è per server; più avanti si può condividere tra server.
+-- Ogni server ha il suo buco, che parte dallo strato 1: non comunica con gli altri server.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
 local Config = require(ReplicatedStorage.Shared.Config)
+local Progress = require(ReplicatedStorage.Shared.Progress)
 local PlayerData = require(script.Parent.PlayerData)
+local Relics = require(script.Parent.Relics)
 
 local Hole = {}
 
@@ -27,6 +29,11 @@ local function publish()
 	end
 end
 
+-- Bonus di strato attuale del server (per i tesori).
+function Hole.layerBonus(): number
+	return Progress.layerBonus(layer)
+end
+
 function Hole.init(notifyFn: (Player?, string, ...any) -> (), chestFn: () -> (), label: TextLabel?)
 	notify = notifyFn
 	spawnChest = chestFn
@@ -43,7 +50,7 @@ function Hole.fill(tierIndex: number, player: Player?)
 	left -= tier.meters
 
 	if player then
-		local multiplier = 1 + Config.LAYER_COIN_BONUS * (layer - 1)
+		local multiplier = Progress.layerBonus(layer) * PlayerData.multiplier(player)
 		local coins = math.floor(tier.coins * multiplier)
 		PlayerData.addCoins(player, coins)
 		PlayerData.addMeters(player, tier.meters)
@@ -53,9 +60,13 @@ function Hole.fill(tierIndex: number, player: Player?)
 
 	if left <= 0 then
 		notify(nil, "layer_done", layer)
+		local relicLayer = layer % Config.LAYER_RELIC_EVERY == 0
 		for contributor in contributors do
 			if contributor.Parent then
-				PlayerData.addCoins(contributor, Config.LAYER_BONUS * layer)
+				PlayerData.addCoins(contributor, math.floor(Config.LAYER_BONUS * layer * PlayerData.multiplier(contributor)))
+				if relicLayer then
+					task.delay(1.5, Relics.grant, contributor)
+				end
 			end
 		end
 		table.clear(contributors)

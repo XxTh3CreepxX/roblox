@@ -1,6 +1,7 @@
 -- Raccogliere un oggetto (lo porti sopra la testa) e lanciarlo con la fisica.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(ReplicatedStorage.Shared.Config)
+local Progress = require(ReplicatedStorage.Shared.Progress)
 local PlayerData = require(script.Parent.PlayerData)
 
 local Carry = {}
@@ -151,7 +152,10 @@ local function release(player: Player, throwIt: boolean)
 	end)
 	if root and throwIt then
 		local look = root.CFrame.LookVector
-		primary.AssemblyLinearVelocity = look * Config.THROW_FORWARD + Vector3.new(0, Config.THROW_UP, 0)
+		-- La Forza allunga il lancio: stessa traiettoria, velocità più alta.
+		local data = PlayerData.get(player)
+		local scale = Progress.throwScale(if data then data.force else 0)
+		primary.AssemblyLinearVelocity = (look * Config.THROW_FORWARD + Vector3.new(0, Config.THROW_UP, 0)) * scale
 		primary.AssemblyAngularVelocity = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 8
 	else
 		primary.AssemblyLinearVelocity = Vector3.zero

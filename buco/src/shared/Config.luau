@@ -11,9 +11,11 @@ Config.SPAWN_POSITION = Vector3.new(0, 0.5, 70) -- dove nascono i giocatori
 Config.CREDIT_DEPTH = -40 -- un oggetto nel buco sotto questa quota conta come "riempito"
 Config.SPIT_DEPTH = -25 -- un giocatore che cade fin qui viene sputato fuori
 Config.FIRST_LAYER_METERS = 150 -- metri del primo strato
-Config.LAYER_GROWTH = 1.6 -- ogni strato è più profondo del precedente
-Config.LAYER_COIN_BONUS = 0.25 -- +25% di monete per ogni strato già riempito
-Config.LAYER_BONUS = 100 -- monete (x numero dello strato) a chi ha aiutato a finire lo strato
+Config.LAYER_GROWTH = 1.35 -- ogni strato è più profondo del precedente (strato N = 150 x 1,35^(N-1))
+Config.LAYER_COIN_BONUS = 0.10 -- +10% di monete per ogni strato già riempito nel server...
+Config.LAYER_COIN_BONUS_MAX = 1.0 -- ...fino a un massimo di +100%
+Config.LAYER_BONUS = 100 -- monete (x numero dello strato, x rinascite e Reperti) a chi ha aiutato a finire lo strato
+Config.LAYER_RELIC_EVERY = 3 -- Reperto di strato a chi ha aiutato, solo ogni 3 strati (3, 6, 9...)
 Config.LAYER_CHESTS = 3 -- tesori che escono dal buco quando uno strato è pieno
 
 -- Lancio
@@ -22,32 +24,80 @@ Config.THROW_UP = 45 -- velocità verso l'alto del lancio (con questi valori si 
 Config.PICKUP_RANGE_EXTRA = 10 -- distanza in più per raccogliere, oltre al raggio dell'oggetto
 
 -- Oggetti sul terreno
-Config.RESPAWN_INTERVAL = 3 -- secondi tra un controllo e l'altro per far ricomparire gli oggetti
+Config.RESPAWN_INTERVAL = 1 -- secondi tra un controllo e l'altro per far ricomparire gli oggetti
+-- Quanto ci mette un oggetto a ricomparire dopo essere stato preso: "respawn" in ogni riga di TIERS.
 
 -- Eventi: "qualcosa esce dal buco"
 Config.EVENT_MIN_GAP = 60
 Config.EVENT_MAX_GAP = 120
-Config.CHEST_MIN_COINS = 20
-Config.CHEST_MAX_COINS = 80
+-- Cosa esce: prima si controlla il Reperto, il resto sono tesori (creatura e Gettone d'Oro arrivano dopo).
+Config.EVENT_RELIC_CHANCE = 0.20
 Config.CHEST_LIFETIME = 60 -- secondi prima che un tesoro non aperto sparisca
 
 -- Oggetti da buttare. "vehicle" è il livello di veicolo che serve per portarlo.
 -- Gli oggetti più grandi stanno più lontani dal buco (minR e maxR = distanza dal centro).
 Config.TIERS = {
-	{ id = "Sasso", shape = "Rock", meters = 1, coins = 2, vehicle = 1, count = 30, minR = 45, maxR = 100, color = Color3.fromRGB(125, 120, 115), material = Enum.Material.Slate },
-	{ id = "Barile", shape = "Barrel", meters = 3, coins = 6, vehicle = 2, count = 20, minR = 100, maxR = 150, color = Color3.fromRGB(230, 120, 30), material = Enum.Material.Metal },
-	{ id = "Auto", shape = "Car", meters = 8, coins = 18, vehicle = 3, count = 12, minR = 150, maxR = 210, color = Color3.fromRGB(40, 120, 220), material = Enum.Material.SmoothPlastic },
-	{ id = "Casa", shape = "House", meters = 25, coins = 60, vehicle = 4, count = 7, minR = 210, maxR = 270, color = Color3.fromRGB(235, 225, 200), material = Enum.Material.Brick },
-	{ id = "Montagna", shape = "Mountain", meters = 80, coins = 200, vehicle = 5, count = 3, minR = 275, maxR = 320, color = Color3.fromRGB(110, 105, 100), material = Enum.Material.Rock },
+	{ id = "Sasso", shape = "Rock", meters = 1, coins = 2, vehicle = 1, count = 30, respawn = 3, minR = 45, maxR = 100, color = Color3.fromRGB(125, 120, 115), material = Enum.Material.Slate },
+	{ id = "Barile", shape = "Barrel", meters = 3, coins = 10, vehicle = 2, count = 20, respawn = 5, minR = 100, maxR = 150, color = Color3.fromRGB(230, 120, 30), material = Enum.Material.Metal },
+	{ id = "Auto", shape = "Car", meters = 8, coins = 30, vehicle = 3, count = 12, respawn = 10, minR = 150, maxR = 210, color = Color3.fromRGB(40, 120, 220), material = Enum.Material.SmoothPlastic },
+	{ id = "Casa", shape = "House", meters = 25, coins = 80, vehicle = 4, count = 10, respawn = 10, minR = 210, maxR = 270, color = Color3.fromRGB(235, 225, 200), material = Enum.Material.Brick },
+	{ id = "Montagna", shape = "Mountain", meters = 80, coins = 200, vehicle = 5, count = 6, respawn = 12, minR = 275, maxR = 320, color = Color3.fromRGB(110, 105, 100), material = Enum.Material.Rock },
 }
 
--- Veicoli (per ora: livello di trasporto + velocità di corsa). Il livello N porta gli oggetti fino al livello N.
+-- Veicoli: livello di trasporto + velocità di corsa. Il livello N porta gli oggetti fino al livello N.
+-- minuteValue = monete che guadagna in un minuto chi usa quel veicolo: i premi fissi si contano in "minuti di gioco".
 Config.VEHICLES = {
-	{ id = "Mani", price = 0, speed = 16 },
-	{ id = "Carriola", price = 40, speed = 18 },
-	{ id = "Pickup", price = 250, speed = 22 },
-	{ id = "Camion", price = 1200, speed = 26 },
-	{ id = "GruGigante", price = 5000, speed = 30 },
+	{ id = "Mani", price = 0, speed = 16, minuteValue = 40 },
+	{ id = "Carriola", price = 60, speed = 18, minuteValue = 70 },
+	{ id = "Pickup", price = 800, speed = 22, minuteValue = 140 },
+	{ id = "Camion", price = 4500, speed = 26, minuteValue = 300 },
+	{ id = "GruGigante", price = 22000, speed = 30, minuteValue = 650 },
+}
+
+-- Forza di lancio: ogni livello allunga il lancio di circa 6 stud (base circa 40).
+-- Prezzo del livello N = 60 x 1,8^N, arrotondato. Si compra in ordine; la rinascita la azzera.
+Config.FORCE_LEVELS = 10
+Config.FORCE_BASE_RANGE = 40
+Config.FORCE_RANGE_PER_LEVEL = 6
+Config.FORCE_PRICE_BASE = 60
+Config.FORCE_PRICE_GROWTH = 1.8
+
+-- Rinascita: serve la Gru Gigante. Costo = 50.000 x 3,5^(rinascite già fatte).
+-- Azzera monete, veicolo e Forza; restano Reperti e metri totali. +50% di monete per sempre a ogni rinascita.
+Config.REBIRTH_COST = 50000
+Config.REBIRTH_COST_GROWTH = 3.5
+Config.REBIRTH_COIN_BONUS = 0.5
+
+-- Premi in minuti di gioco (x minuteValue del veicolo attuale)
+Config.CHEST_MINUTES = { 0.3, 1.0 } -- tesoro dal buco, poi x bonus di strato, rinascite e Reperti
+Config.CREATURE_MINUTES = 2 -- (per la creatura, non ancora fatta)
+Config.MINER_CHEST_MINUTES = 3 -- (per la Cassa del Minatore, non ancora fatta)
+Config.MISSION_MINUTES = 5 -- (per le missioni, non ancora fatte)
+Config.STREAK = { 1, 2, "Relic", 5, 7, 10, "RelicEpic" } -- (per la serie giornaliera, non ancora fatta)
+Config.GOLD_TOKEN_CHANCE = 1 / 2000 -- (per il Gettone d'Oro, non ancora fatto)
+
+-- Reperti: 30 oggetti da collezione. Ognuno diverso dà +2% di monete per sempre.
+-- Un doppione diventa monete: minuti di gioco del veicolo attuale, x rinascite.
+Config.RELIC_COIN_BONUS = 0.02
+Config.RELIC_LIFETIME = 20 -- secondi: chi tocca il Reperto uscito dal buco entro questo tempo ne riceve uno suo
+-- Garanzia: dopo questi Reperti senza un Mitico, il prossimo Leggendario diventa un Mitico che manca.
+Config.RELIC_MYTHIC_PITY = 150
+Config.RELIC_RARITIES = {
+	{ id = "Comune", chance = 0.50, duplicateMinutes = 1, color = Color3.fromRGB(200, 200, 200) },
+	{ id = "Raro", chance = 0.30, duplicateMinutes = 3, color = Color3.fromRGB(80, 160, 255) },
+	{ id = "Epico", chance = 0.14, duplicateMinutes = 10, color = Color3.fromRGB(180, 90, 255) },
+	{ id = "Leggendario", chance = 0.05, duplicateMinutes = 30, color = Color3.fromRGB(255, 190, 40) },
+	{ id = "Mitico", chance = 0.01, duplicateMinutes = 120, color = Color3.fromRGB(255, 70, 90) },
+}
+-- rarity = indice in RELIC_RARITIES. I nomi sono in Texts (relic_R01...).
+Config.RELICS = {
+	{ id = "R01", rarity = 1 }, { id = "R02", rarity = 1 }, { id = "R03", rarity = 1 }, { id = "R04", rarity = 1 }, { id = "R05", rarity = 1 },
+	{ id = "R06", rarity = 1 }, { id = "R07", rarity = 1 }, { id = "R08", rarity = 1 }, { id = "R09", rarity = 1 }, { id = "R10", rarity = 1 },
+	{ id = "R11", rarity = 2 }, { id = "R12", rarity = 2 }, { id = "R13", rarity = 2 }, { id = "R14", rarity = 2 },
+	{ id = "R15", rarity = 2 }, { id = "R16", rarity = 2 }, { id = "R17", rarity = 2 }, { id = "R18", rarity = 2 },
+	{ id = "R19", rarity = 3 }, { id = "R20", rarity = 3 }, { id = "R21", rarity = 3 }, { id = "R22", rarity = 3 }, { id = "R23", rarity = 3 }, { id = "R24", rarity = 3 },
+	{ id = "R25", rarity = 4 }, { id = "R26", rarity = 4 }, { id = "R27", rarity = 4 }, { id = "R28", rarity = 4 },
+	{ id = "R29", rarity = 5 }, { id = "R30", rarity = 5 },
 }
 
 -- Per provare subito i veicoli in Studio: metti per esempio 10000 (solo per i test, poi rimetti 0).
@@ -55,6 +105,9 @@ Config.TEST_START_COINS = 0
 
 -- Solo per i test: parti già con questo veicolo (1 = Mani ... 5 = Gru gigante). 0 = spento.
 Config.TEST_START_VEHICLE = 0
+
+-- Solo per i test: eventi dal buco ogni 10 secondi e sempre un Reperto. false = normale.
+Config.TEST_RELIC_EVENTS = false
 
 -- Solo per i test: scrive nell'Output di Studio i tempi di ogni giro (andata, ritorno, totale).
 Config.DEBUG_TIMING = false

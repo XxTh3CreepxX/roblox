@@ -42,3 +42,39 @@ Per ogni oggetto: raccogli e lancia nel buco **4 oggetti dello stesso tipo di fi
 - Se qualcosa ti è sembrato strano o noioso, anche senza bug.
 
 Alla fine rimetti `DEBUG_TIMING = false` e `TEST_START_VEHICLE = 0`.
+
+# Prova di Forza, rinascita e Reperti (A5)
+
+Stessa preparazione di sopra (`rojo serve`, Connect, Output aperto). Tutti i valori sono in `buco/src/shared/Config.luau`. Alla fine rimetti i valori di test a 0 / false.
+
+## 1. Forza di lancio (5 minuti)
+In Config metti `Config.TEST_START_COINS = 30000`, poi Play.
+- [ ] Nel negozio (Veicoli), sotto i veicoli, c'è la riga "Forza di lancio · Livello 0/10" con il pulsante "Compra 108".
+- [ ] Compri un livello: il pulsante passa a "Compra 194", compare "Forza livello 1!" e le monete scendono di 108.
+- [ ] Lancia un sasso dallo stesso punto prima e dopo aver comprato 4-5 livelli: dopo vola chiaramente più lontano.
+- [ ] Al livello 10 il pulsante dice "Massimo".
+
+## 2. Rinascita (5 minuti)
+In Config metti `Config.TEST_START_COINS = 60000` e `Config.TEST_START_VEHICLE = 5`, poi Play.
+- [ ] In fondo al negozio c'è "Rinascita (0 fatte)" con il pulsante "Rinasci 50000".
+- [ ] Premendolo: monete a 0, veicolo Mani, Forza 0, corri piano; in alto compare "<nome> è rinato! (rinascita 1)".
+- [ ] A sinistra la scritta "Monete ×1.50"; un sasso ora dà 3 monete invece di 2.
+- [ ] Nella classifica (Tab) c'è la colonna Rebirths con 1.
+- [ ] Con `TEST_START_VEHICLE = 0` e poche monete il pulsante dice "Serve la Gru" e non fa niente.
+
+## 3. Reperti (5 minuti)
+In Config metti `Config.TEST_RELIC_EVENTS = true` (rimetti `TEST_START_VEHICLE = 0`), poi Play.
+- [ ] Ogni 10 secondi esce dal buco una palla luminosa e compare "Un Reperto esce dal buco!".
+- [ ] Toccandola compare "Nuovo Reperto Comune: ..." (o un'altra rarità); ritoccandola non succede niente.
+- [ ] Se non la tocchi sparisce dopo circa 20 secondi.
+- [ ] Il pulsante blu "Reperti" a sinistra apre la Bacheca: 30 caselle, quelle trovate con il nome colorato, le altre "???"; il titolo conta "N/30".
+- [ ] Dopo qualche Reperto esce un doppione: "Doppione: ... Diventa +N monete" e le monete salgono.
+- [ ] "Monete ×..." a sinistra sale di 2% per ogni Reperto diverso.
+- [ ] Facoltativo, 2 giocatori (Test > Clients and Servers): toccano la stessa palla e ognuno riceve il suo Reperto.
+
+## 4. Salvataggio
+Vale quanto scritto sopra: in un luogo non pubblicato l'Output dice "DataStore non disponibile" ed è normale. Se il salvataggio è attivo:
+- [ ] Dopo Stop e Play ritrovi Forza, rinascite, Reperti nella Bacheca e il moltiplicatore.
+
+## Cosa scrivermi
+Le righe che non vanno, eventuali righe rosse dell'Output, e se la Forza al livello 10 ti sembra troppa o troppo poca.
