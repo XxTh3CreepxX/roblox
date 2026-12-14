@@ -8,11 +8,14 @@ local ContextActionService = game:GetService("ContextActionService")
 local Workspace = game:GetService("Workspace")
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
+local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Texts = require(Shared:WaitForChild("Texts"))
 local Progress = require(Shared:WaitForChild("Progress"))
+local Style = require(Shared:WaitForChild("Style"))
+local C = Style.colors
 local remotes = ReplicatedStorage:WaitForChild("BucoRemotes")
 local notifyRemote = remotes:WaitForChild("Notify") :: RemoteEvent
 local throwRemote = remotes:WaitForChild("Throw") :: RemoteEvent
@@ -76,64 +79,191 @@ local function myCoins(): number
 end
 
 -- Elementi grafici -------------------------------------------------------------
+-- Stile "cartone": pannelli scuri viola-inchiostro con bordo spesso, pulsanti colorati
+-- con riflesso in alto che si schiacciano quando li premi, numeri in carattere tondo.
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "BucoUI"
 gui.ResetOnSpawn = false
+gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 
-local function rounded(object: GuiObject)
+-- Su schermi piccoli (telefono) tutta l'interfaccia si rimpicciolisce in proporzione.
+local uiScale = Instance.new("UIScale")
+uiScale.Parent = gui
+local function rescale()
+	local size = Workspace.CurrentCamera.ViewportSize
+	uiScale.Scale = math.clamp(math.min(size.X / 1280, size.Y / 720), 0.55, 1.15)
+end
+Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
+rescale()
+
+local function tween(object: Instance, seconds: number, props: { [string]: any }, style: Enum.EasingStyle?)
+	TweenService:Create(object, TweenInfo.new(seconds, style or Enum.EasingStyle.Quad, Enum.EasingDirection.Out), props):Play()
+end
+
+local function rounded(object: GuiObject, radius: number?)
 	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 8)
+	corner.CornerRadius = UDim.new(0, radius or Style.corner)
 	corner.Parent = object
+end
+
+local function border(object: GuiObject, color: Color3?, thickness: number?)
+	local stroke = Instance.new("UIStroke")
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Color = color or C.ink
+	stroke.Thickness = thickness or Style.stroke
+	stroke.Parent = object
+end
+
+-- Riflesso: la metà alta un po' più chiara, come un oggetto di plastica.
+local function shine(object: GuiObject)
+	local gradient = Instance.new("UIGradient")
+	gradient.Rotation = 90
+	gradient.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
+		ColorSequenceKeypoint.new(0.5, Color3.new(1, 1, 1)),
+		ColorSequenceKeypoint.new(0.51, Color3.fromRGB(215, 215, 225)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(190, 190, 205)),
+	})
+	gradient.Parent = object
 end
 
 local function label(props: { [string]: any }, parent: Instance): TextLabel
 	local l = Instance.new("TextLabel")
-	l.BackgroundColor3 = Color3.fromRGB(20, 20, 30)
-	l.BackgroundTransparency = 0.3
+	l.BackgroundColor3 = C.ink
+	l.BackgroundTransparency = 0.12
 	l.TextColor3 = Color3.new(1, 1, 1)
-	l.Font = Enum.Font.GothamBold
+	l.Font = Style.font
 	l.TextScaled = true
 	for key, value in props do
 		(l :: any)[key] = value
 	end
 	rounded(l)
+	if l.BackgroundTransparency < 1 then
+		border(l, C.inkSoft)
+		local padding = Instance.new("UIPadding")
+		padding.PaddingTop = UDim.new(0, 5)
+		padding.PaddingBottom = UDim.new(0, 5)
+		padding.PaddingLeft = UDim.new(0, 10)
+		padding.PaddingRight = UDim.new(0, 10)
+		padding.Parent = l
+	end
 	l.Parent = parent
 	return l
 end
 
+local function clickSound()
+	local id = Config.SOUNDS.click
+	if id and id ~= "" then
+		local sound = Instance.new("Sound")
+		sound.SoundId = id
+		sound.Volume = 0.4
+		sound.Parent = SoundService
+		sound:Play()
+		sound.Ended:Once(function()
+			sound:Destroy()
+		end)
+	end
+end
+
 local function button(props: { [string]: any }, parent: Instance): TextButton
 	local b = Instance.new("TextButton")
-	b.BackgroundColor3 = Color3.fromRGB(60, 170, 90)
+	b.BackgroundColor3 = Color3.fromRGB(52, 190, 110)
 	b.TextColor3 = Color3.new(1, 1, 1)
-	b.Font = Enum.Font.GothamBold
+	b.Font = Style.font
 	b.TextScaled = true
-	b.AutoButtonColor = true
+	b.AutoButtonColor = false
 	for key, value in props do
 		(b :: any)[key] = value
 	end
 	rounded(b)
+	border(b, C.ink)
+	shine(b)
+	local padding = Instance.new("UIPadding")
+	padding.PaddingTop = UDim.new(0, 6)
+	padding.PaddingBottom = UDim.new(0, 6)
+	padding.PaddingLeft = UDim.new(0, 8)
+	padding.PaddingRight = UDim.new(0, 8)
+	padding.Parent = b
+	local textStroke = Instance.new("UIStroke")
+	textStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+	textStroke.Color = C.ink
+	textStroke.Thickness = 1.5
+	textStroke.Transparency = 0.3
+	textStroke.Parent = b
+	-- Si gonfia sotto il mouse e si schiaccia quando lo premi.
+	local scale = Instance.new("UIScale")
+	scale.Parent = b
+	b.MouseEnter:Connect(function()
+		tween(scale, 0.12, { Scale = 1.05 })
+	end)
+	b.MouseLeave:Connect(function()
+		tween(scale, 0.12, { Scale = 1 })
+	end)
+	b.MouseButton1Down:Connect(function()
+		tween(scale, 0.06, { Scale = 0.92 })
+	end)
+	b.MouseButton1Up:Connect(function()
+		tween(scale, 0.18, { Scale = 1 }, Enum.EasingStyle.Back)
+	end)
+	b.Activated:Connect(clickSound)
 	b.Parent = parent
 	return b
 end
 
+-- Pannello grande (negozio, Reperti): inchiostro con bordo dorato e titolo.
+local function panel(frame: Frame)
+	frame.BackgroundColor3 = C.ink
+	frame.BackgroundTransparency = 0.04
+	rounded(frame, 18)
+	border(frame, C.gold, 4)
+	local gradient = Instance.new("UIGradient")
+	gradient.Rotation = 90
+	gradient.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(170, 160, 200))
+	gradient.Parent = frame
+end
+
 -- Contatore in alto
-local counter = label({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 10), Size = UDim2.fromOffset(360, 40), Text = "" }, gui)
+local counter = label({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 10), Size = UDim2.fromOffset(420, 46), Text = "" }, gui)
+-- Barra dello strato sotto il contatore: si riempie man mano che il buco si riempie.
+local layerBar = Instance.new("Frame")
+layerBar.AnchorPoint = Vector2.new(0.5, 0)
+layerBar.Position = UDim2.new(0.5, 0, 0, 58)
+layerBar.Size = UDim2.fromOffset(360, 12)
+layerBar.BackgroundColor3 = C.ink
+layerBar.Parent = gui
+rounded(layerBar, 6)
+border(layerBar, C.inkSoft, 2)
+local layerFill = Instance.new("Frame")
+layerFill.Size = UDim2.fromScale(0, 1)
+layerFill.BackgroundColor3 = Color3.new(1, 1, 1)
+layerFill.Parent = layerBar
+rounded(layerFill, 6)
+local fillGradient = Instance.new("UIGradient")
+fillGradient.Color = ColorSequence.new(C.mint, C.ring)
+fillGradient.Parent = layerFill
 
 -- Avviso sotto il contatore
-local banner = label({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 60), Size = UDim2.fromOffset(560, 40), Visible = false, Text = "" }, gui)
+local banner = label({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 80), Size = UDim2.fromOffset(600, 46), Visible = false, Text = "", TextColor3 = C.goldLight }, gui)
+local bannerScale = Instance.new("UIScale")
+bannerScale.Parent = banner
 
 -- Aiuto in basso
-local hint = label({ AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -20), Size = UDim2.fromOffset(520, 36), Text = T.pick_hint }, gui)
+local hint = label({ AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -20), Size = UDim2.fromOffset(540, 38), Text = T.pick_hint, Font = Style.fontBody, BackgroundTransparency = 0.3 }, gui)
 
 -- Veicolo e tasto negozio a sinistra
-local vehicleLabel = label({ AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, -30), Size = UDim2.fromOffset(220, 34), Text = "" }, gui)
-local shopButton = button({ AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 14), Size = UDim2.fromOffset(220, 44), Text = T.shop }, gui)
-local relicsButton = button({ AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 64), Size = UDim2.fromOffset(220, 44), BackgroundColor3 = Color3.fromRGB(70, 110, 200), Text = T.relics }, gui)
-local multiplierLabel = label({ AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 110), Size = UDim2.fromOffset(220, 30), Text = "" }, gui)
+-- Monete in grande, sopra il veicolo: fanno un saltello quando aumentano.
+local coinsLabel = label({ AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, -80), Size = UDim2.fromOffset(220, 48), Text = "🪙 0", TextColor3 = C.gold, TextXAlignment = Enum.TextXAlignment.Left }, gui)
+local coinsScale = Instance.new("UIScale")
+coinsScale.Parent = coinsLabel
+local vehicleLabel = label({ AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, -30), Size = UDim2.fromOffset(220, 36), Text = "", Font = Style.fontBody }, gui)
+local shopButton = button({ AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 16), Size = UDim2.fromOffset(220, 48), BackgroundColor3 = C.coral, Text = "🚜  " .. T.shop }, gui)
+local relicsButton = button({ AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 70), Size = UDim2.fromOffset(220, 48), BackgroundColor3 = C.plum, Text = "💎  " .. T.relics }, gui)
+local multiplierLabel = label({ AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 118), Size = UDim2.fromOffset(220, 32), Text = "", TextColor3 = C.mint, Font = Style.fontBody }, gui)
 
 -- Timer del Gettone d'Oro, sotto il contatore (solo quando è attivo)
-local goldLabel = label({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 106), Size = UDim2.fromOffset(300, 32), BackgroundColor3 = Color3.fromRGB(120, 90, 10), TextColor3 = Color3.fromRGB(255, 230, 120), Visible = false, Text = "" }, gui)
+local goldLabel = label({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 134), Size = UDim2.fromOffset(320, 34), BackgroundColor3 = Color3.fromRGB(120, 86, 10), TextColor3 = C.goldLight, Visible = false, Text = "" }, gui)
+border(goldLabel, C.gold, 3)
 
 -- Negozio
 local shop = Instance.new("Frame")
@@ -141,13 +271,11 @@ shop.AnchorPoint = Vector2.new(0.5, 0.5)
 shop.Position = UDim2.fromScale(0.5, 0.5)
 local SHOP_EXTRA_Y = 70 + #Config.VEHICLES * 58 -- dove iniziano le righe Forza e Rinascita
 shop.Size = UDim2.fromOffset(520, SHOP_EXTRA_Y + 2 * 58 + 10)
-shop.BackgroundColor3 = Color3.fromRGB(15, 15, 22)
-shop.BackgroundTransparency = 0.1
 shop.Visible = false
 shop.Parent = gui
-rounded(shop)
-label({ Position = UDim2.fromOffset(12, 10), Size = UDim2.new(1, -140, 0, 36), BackgroundTransparency = 1, Text = T.shop_title, TextXAlignment = Enum.TextXAlignment.Left }, shop)
-local closeButton = button({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 10), Size = UDim2.fromOffset(110, 36), BackgroundColor3 = Color3.fromRGB(170, 60, 60), Text = T.close }, shop)
+panel(shop)
+label({ Position = UDim2.fromOffset(14, 10), Size = UDim2.new(1, -140, 0, 38), BackgroundTransparency = 1, Text = T.shop_title, TextColor3 = C.gold, TextXAlignment = Enum.TextXAlignment.Left }, shop)
+local closeButton = button({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 10), Size = UDim2.fromOffset(110, 38), BackgroundColor3 = Color3.fromRGB(220, 70, 70), Text = T.close }, shop)
 
 local rows = {}
 for level, vehicle in Config.VEHICLES do
@@ -190,14 +318,12 @@ local board = Instance.new("Frame")
 board.AnchorPoint = Vector2.new(0.5, 0.5)
 board.Position = UDim2.fromScale(0.5, 0.5)
 board.Size = UDim2.fromOffset(12 + COLUMNS * 112, 60 + math.ceil(#Config.RELICS / COLUMNS) * 66 + 6)
-board.BackgroundColor3 = Color3.fromRGB(15, 15, 22)
-board.BackgroundTransparency = 0.1
 board.Visible = false
 board.Parent = gui
-rounded(board)
-local boardTitle = label({ Position = UDim2.fromOffset(12, 10), Size = UDim2.new(1, -140, 0, 36), BackgroundTransparency = 1, Text = "", TextXAlignment = Enum.TextXAlignment.Left }, board)
+panel(board)
+local boardTitle = label({ Position = UDim2.fromOffset(14, 10), Size = UDim2.new(1, -140, 0, 38), BackgroundTransparency = 1, Text = "", TextColor3 = C.gold, TextXAlignment = Enum.TextXAlignment.Left }, board)
 local boardGold = label({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -130, 0, 14), Size = UDim2.fromOffset(240, 28), BackgroundTransparency = 1, TextColor3 = Color3.fromRGB(255, 210, 60), Font = Enum.Font.Gotham, Text = "", Visible = false }, board)
-local boardClose = button({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 10), Size = UDim2.fromOffset(110, 36), BackgroundColor3 = Color3.fromRGB(170, 60, 60), Text = T.close }, board)
+local boardClose = button({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 10), Size = UDim2.fromOffset(110, 38), BackgroundColor3 = Color3.fromRGB(220, 70, 70), Text = T.close }, board)
 local cells = {}
 for i, relic in Config.RELICS do
 	local column = (i - 1) % COLUMNS
@@ -223,6 +349,8 @@ local function refreshCounter()
 	local layer = ReplicatedStorage:GetAttribute("HoleLayer") or 1
 	local left = ReplicatedStorage:GetAttribute("HoleLeft") or 0
 	counter.Text = string.format(T.counter, layer, left)
+	local depth = ReplicatedStorage:GetAttribute("HoleDepth") or 1
+	tween(layerFill, 0.3, { Size = UDim2.fromScale(math.clamp(1 - left / math.max(depth, 1), 0, 1), 1) })
 end
 
 local GREEN = Color3.fromRGB(60, 170, 90)
@@ -233,6 +361,7 @@ local function refreshShop()
 	local level = myVehicle()
 	local coins = myCoins()
 	local free = goldLeft() > 0
+	coinsLabel.Text = "🪙 " .. tostring(coins)
 	vehicleLabel.Text = string.format(T.vehicle, vehicleName(Config.VEHICLES[level].id))
 	multiplierLabel.Text = string.format(T.multiplier, player:GetAttribute("Multiplier") or 1)
 
@@ -361,6 +490,9 @@ local function localizePrompt(prompt: ProximityPrompt)
 	elseif prompt:GetAttribute("Chest") then
 		prompt.ActionText = T.open
 		prompt.ObjectText = T.treasure
+	elseif prompt:GetAttribute("Shop") then
+		prompt.ActionText = T.shop
+		prompt.ObjectText = ""
 	end
 end
 
@@ -404,6 +536,8 @@ local function showBanner(text: string, seconds: number)
 	local token = bannerToken
 	banner.Text = text
 	banner.Visible = true
+	bannerScale.Scale = 0.6
+	tween(bannerScale, 0.35, { Scale = 1 }, Enum.EasingStyle.Back)
 	task.delay(seconds, function()
 		if token == bannerToken then
 			banner.Visible = false
@@ -450,6 +584,15 @@ notifyRemote.OnClientEvent:Connect(function(key: string, a: any, b: any)
 	local long = key == "layer_done" or key == "relic_new" or key == "rebirth_done" or key == "relic_out"
 		or key == "creature_out" or key == "gold_out" or key == "gold_found" or key == "gold_mine"
 	showBanner(text, if long then 5 else 2.5)
+end)
+
+-- Il chiosco nella piazzetta apre il negozio.
+game:GetService("ProximityPromptService").PromptTriggered:Connect(function(prompt: ProximityPrompt)
+	if prompt:GetAttribute("Shop") then
+		shop.Visible = true
+		board.Visible = false
+		refreshShop()
+	end
 end)
 
 shopButton.MouseButton1Click:Connect(function()
@@ -505,7 +648,16 @@ task.spawn(function()
 	local stats = player:WaitForChild("leaderstats", 30)
 	local coins = stats and stats:WaitForChild("Coins", 30)
 	if coins then
-		(coins :: IntValue).Changed:Connect(refreshShop)
+		local coinValue = coins :: IntValue
+		local last = coinValue.Value
+		coinValue.Changed:Connect(function(value)
+			if value > last then
+				coinsScale.Scale = 1.18
+				tween(coinsScale, 0.3, { Scale = 1 }, Enum.EasingStyle.Back)
+			end
+			last = value
+			refreshShop()
+		end)
 	end
 	refreshShop()
 end)

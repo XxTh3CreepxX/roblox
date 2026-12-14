@@ -141,3 +141,49 @@ Poi scrivimi gli ID: li segno anche nel documento degli asset.
 
 ## Cosa scrivermi
 Le righe che non vanno, eventuali righe rosse dell'Output, e come ti sono sembrate creatura e Gettone (troppo, poco, divertente o no).
+
+# Prova della grafica nuova (A17, "Diorama al tramonto")
+
+Preparazione: `git pull`, poi `rojo serve` nella cartella `buco`, Connect in Studio. Una volta sola: in Studio, nella finestra Explorer clicca **Lighting** e in Properties metti **Technology = Future** (se Rojo non l'ha già fatto). Per provare i veicoli metti in Config `Config.TEST_MENU = true` e usa il pulsante TEST.
+
+## 1. Il mondo (3 minuti)
+- [ ] Luce calda da tardo pomeriggio, cielo con nuvole, ombre morbide. Niente Baseplate grigio.
+- [ ] Prato con ciuffi d'erba che si muovono, quattro sentieri di terra che portano al buco, fiori sparsi.
+- [ ] Bosco tutto intorno alla zona di gioco e montagne innevate in lontananza.
+- [ ] Nasci su una piazzetta di pietra con un mosaico al centro; a destra c'è il chiosco con il tendone a strisce. Vicino al bancone compare "Veicoli" con E e si apre il negozio.
+- [ ] Lampioni accesi lungo i sentieri.
+
+## 2. Il buco (3 minuti)
+- [ ] Bordo di pietra con una linea luminosa azzurra sul filo del vuoto, paletti con una corda gialla che pende (con un varco su ogni sentiero).
+- [ ] Guardando dentro: pareti di roccia violacea, anelli azzurri che diventano viola verso il fondo e "respirano" (un'onda di luce scende), il fondo che si perde nel buio con un bagliore viola e scintille che salgono.
+- [ ] Avvicinandoti al bordo i colori diventano un po' più freddi.
+- [ ] Sopra il buco: numero dello strato in un cerchio dorato, metri grandi, barra verde-azzurra che si riempie.
+- [ ] Quando un oggetto cade dentro: onda di luce sul bordo e spruzzo viola; chi l'ha lanciato vede "+N m" e le monete salire.
+- [ ] Strato completato (con TEST dai monete e lancia tanto, oppure abbassa FIRST_LAYER_METERS a 5 solo per la prova): anello dorato che risale dal fondo, lampo e coriandoli.
+- [ ] Prima di un evento il buco sbuffa nebbia viola e scintille.
+
+## 3. Modelli (5 minuti)
+- [ ] Sassi: massi spigolosi, a volte con muschio. Bidoni colorati con fascia chiara. Auto con vetri, fari, ruote con cerchioni, colori diversi.
+- [ ] Case con **tetto a punta** (se il tetto è a V, cioè rovesciato, scrivimelo: è una riga da cambiare), camino, porta, finestre con fioriere.
+- [ ] Montagnole a gradoni con la neve in cima e tre alberelli.
+- [ ] Tesoro: forziere di legno con bande dorate e coperchio bombato. Gettone d'Oro: forziere d'oro più grande. Reperto: bolla luminosa con una gemma dentro.
+- [ ] La creatura: occhioni, sopracciglia storte, dentini, cornetti con punta luminosa, coda, fumo viola ai piedi.
+- [ ] Quando lanci: scia bianca dietro l'oggetto e un piccolo "colpo" della camera.
+
+## 4. Veicoli visibili (5 minuti, con il menu TEST)
+- [ ] Carriola rossa davanti a te, con la ruota. Pickup azzurro aperto, Camion giallo con cassone, Gru Gigante su cingoli con il braccio e il gancio davanti.
+- [ ] Il veicolo segue il personaggio, non blocca niente, gli oggetti si raccolgono e si lanciano come prima. Correndo si alza la polvere dietro.
+- [ ] Cambiando veicolo la camera si allontana (Gru = vista più ampia).
+- [ ] Il veicolo non è troppo alto né sotto terra. Se lo è, scrivimi quale.
+
+## 5. Interfaccia (2 minuti)
+- [ ] Contatore in alto con la barra dello strato; monete grandi a sinistra che fanno un saltello quando salgono.
+- [ ] Pulsanti colorati che si gonfiano col mouse e si schiacciano quando li premi; negozio e Reperti con bordo dorato.
+- [ ] Su telefono (Test > Device, un telefono) tutto è più piccolo ma leggibile.
+- [ ] Nell'Output nessuna riga rossa.
+
+## Suoni (facoltativo)
+In `Config.SOUNDS` ci sono le voci nuove (throw, swallow, layer, coins, click, buy, ambient, music). Vuote = silenzio. Quando scegli un suono nel Toolbox (Audio, creatore Roblox) copia il suo ID come `"rbxassetid://NUMERO"`.
+
+## Modelli importati (facoltativo, più avanti)
+Se vuoi sostituire un modello con uno Kenney CC0: importalo con **Importa 3D**, rinominalo come l'oggetto (Sasso, Barile, Auto, Casa, Montagna, Tesoro, GettoneOro, Carriola, Pickup, Camion, GruGigante) e mettilo in una cartella **Modelli** dentro **ServerStorage**. Il gioco lo usa al posto di quello fatto dal codice; gli script dentro vengono tolti da soli.

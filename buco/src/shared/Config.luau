@@ -65,6 +65,14 @@ Config.SOUNDS = {
 	creature = "", -- la creatura esce dal buco
 	creatureHit = "", -- creatura colpita
 	gold = "", -- Gettone d'Oro trovato
+	throw = "", -- oggetto lanciato (whoosh)
+	swallow = "", -- oggetto inghiottito dal buco, con eco
+	layer = "", -- strato completato (jingle)
+	coins = "", -- monete guadagnate
+	click = "", -- clic dei pulsanti
+	buy = "", -- acquisto di veicolo o Forza
+	ambient = "", -- vento cupo vicino al buco (in loop, più forte quando ti avvicini)
+	music = "", -- musica di sottofondo (in loop, piano)
 }
 
 -- Oggetti da buttare. "vehicle" è il livello di veicolo che serve per portarlo.

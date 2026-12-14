@@ -14,6 +14,8 @@ local Hole = require(script.Parent.Hole)
 local Relics = require(script.Parent.Relics)
 local Creature = require(script.Parent.Creature)
 local Events = require(ReplicatedStorage.Shared.Events)
+local Style = require(ReplicatedStorage.Shared.Style)
+local Vehicles = require(script.Parent.Vehicles)
 
 -- Messaggi tra server e client.
 local remotes = Instance.new("Folder")
@@ -79,12 +81,16 @@ World.startRespawn()
 
 -- Giocatori ----------------------------------------------------------------
 
--- La velocità di corsa dipende dal veicolo.
+-- La velocità di corsa dipende dal veicolo, che si vede intorno al giocatore.
 local function applySpeed(player: Player)
 	local data = PlayerData.get(player)
 	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 	if data and humanoid then
 		humanoid.WalkSpeed = Config.VEHICLES[data.vehicle].speed
+		if humanoid:GetAttribute("BucoVehicle") ~= data.vehicle or not (player.Character :: Model):FindFirstChild("BucoVeicolo") then
+			humanoid:SetAttribute("BucoVehicle", data.vehicle)
+			Vehicles.apply(player, data.vehicle)
+		end
 	end
 end
 
@@ -99,6 +105,14 @@ local function onCharacter(player: Player, character: Model)
 end
 
 local function onPlayer(player: Player)
+	player.CameraMaxZoomDistance = Style.cameraMaxZoom
+	-- Con l'aspetto caricato l'altezza del personaggio è quella vera: rimettiamo il veicolo alla quota giusta.
+	player.CharacterAppearanceLoaded:Connect(function(character)
+		local data = PlayerData.get(player)
+		if data and character == player.Character then
+			Vehicles.apply(player, data.vehicle)
+		end
+	end)
 	player.CharacterAdded:Connect(function(character)
 		onCharacter(player, character)
 	end)
@@ -216,6 +230,8 @@ task.spawn(function()
 				if insideHole(position) then
 					local thrower = Players:GetPlayerByUserId(model:GetAttribute("ThrownBy") or 0)
 					Hole.fill(model:GetAttribute("Tier"), thrower)
+					-- Effetto "inghiottito" per tutti (solo grafica, lo disegna il client).
+					notify(nil, "swallow", Vector3.new(position.X, 0, position.Z), model:GetAttribute("Tier"))
 				end
 				model:Destroy()
 			end
