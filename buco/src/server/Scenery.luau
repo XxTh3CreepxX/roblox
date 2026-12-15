@@ -152,6 +152,43 @@ local function buildHole(map: Model)
 		make("Part", nonSolid({ Name = "Filo", Size = Vector3.new(0.25, 0.25, H), Position = Vector3.new(s * H / 2, 0.7, 0), Color = C.ring, Material = Enum.Material.Neon, CastShadow = false }), hole)
 	end
 
+	-- Fermaruote di cemento a strisce gialle e nere appena fuori dal cordolo: fermano i veicoli
+	-- (fai retromarcia finché il camion tocca), ma non le persone né gli oggetti lanciati o scaricati.
+	local stops = Instance.new("Model")
+	stops.Name = "Fermaruote"
+	stops.Parent = hole
+	local stopRadius = H / 2 + 1.8 -- sopra il cordolo: il cassone arriva quasi al filo del buco
+	local stripeColors = { Color3.fromRGB(230, 180, 30), Color3.fromRGB(32, 32, 34) }
+	for _, s in { 1, -1 } do
+		for axis = 1, 2 do
+			local length = H + 4.8
+			local beam = make("Part", {
+				Name = "Fermaruote",
+				Anchored = true,
+				Size = if axis == 1 then Vector3.new(length, 3.2, 1.2) else Vector3.new(1.2, 3.2, length),
+				Position = if axis == 1 then Vector3.new(0, 1.6, s * stopRadius) else Vector3.new(s * stopRadius, 1.6, 0),
+				Color = Color3.fromRGB(150, 148, 142),
+				Material = Enum.Material.Concrete,
+				CollisionGroup = "BucoFermaruote",
+				CanQuery = false,
+			}, stops)
+			local _ = beam
+			-- Strisce di vernice sul lato verso l'esterno.
+			local count = math.floor(length / 2.4)
+			for i = 0, count - 1 do
+				local offset = -length / 2 + 1.2 + i * 2.4
+				local pos = if axis == 1 then Vector3.new(offset, 1.8, s * (stopRadius + 0.61)) else Vector3.new(s * (stopRadius + 0.61), 1.8, offset)
+				make("Part", nonSolid({
+					Name = "Striscia",
+					Size = if axis == 1 then Vector3.new(1.2, 2.2, 0.05) else Vector3.new(0.05, 2.2, 1.2),
+					Position = pos,
+					Color = stripeColors[i % 2 + 1],
+					Material = Enum.Material.SmoothPlastic,
+				}), stops)
+			end
+		end
+	end
+
 	-- Anelli luminosi sulle pareti, sempre più fitti e viola verso il fondo: il client li fa "respirare".
 	local rings = Instance.new("Folder")
 	rings.Name = "AnelliBuco"

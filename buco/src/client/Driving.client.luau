@@ -1,118 +1,100 @@
--- Guida vera dei veicoli a motore (Pickup, Camion, Gru): quando sei seduto al posto di guida
--- il veicolo non gira su sé stesso e non scatta da fermo. Accelera e frena piano, sterza solo mentre
--- si muove (la Gru, a cingoli, gira anche da ferma, ma lentamente) e va in retromarcia se tiri indietro.
--- I comandi restano quelli di sempre: WASD, levetta del telefono o del controller.
+-- Guida dei veicoli a motore: quando sei seduto al posto di guida del tuo veicolo, la fisica la fa questo
+-- client (VehiclePhysics): gas e sterzo arrivano dal VehicleSeat (WASD, levetta del telefono, controller).
+-- Per scendere salta (Spazio). Nella Gru: E cala il gancio e aggancia, F sgancia.
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local ContextActionService = game:GetService("ContextActionService")
+local ProximityPromptService = game:GetService("ProximityPromptService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local VehiclePhysics = require(Shared:WaitForChild("VehiclePhysics"))
+local Texts = require(Shared:WaitForChild("Texts"))
+local LocalizationService = game:GetService("LocalizationService")
+local ok, locale = pcall(function()
+	return LocalizationService.RobloxLocaleId
+end)
+local T = if ok and string.sub(locale, 1, 2) == "it" then Texts.it else Texts.en
 
 local player = Players.LocalPlayer
+local remotes = ReplicatedStorage:WaitForChild("BucoRemotes")
+local actionRemote = remotes:WaitForChild("Action") :: RemoteEvent
 
--- Per livello di veicolo: accelerazione (frazione di velocità al secondo), sterzo (gradi al secondo),
--- sterzo da fermo (solo cingoli).
-local HANDLING = {
-	[3] = { accel = 1.5, turn = 110, turnStill = 0 }, -- Pickup
-	[4] = { accel = 0.9, turn = 70, turnStill = 0 }, -- Camion
-	[5] = { accel = 0.6, turn = 45, turnStill = 25 }, -- Gru (cingoli)
-}
-local BRAKE = 2.6
-local REVERSE = 0.45
+local driving: Model? = nil
+local seat: VehicleSeat? = nil
+local connection: RBXScriptConnection? = nil
 
-local heading: Vector3? = nil
-local throttle = 0
-local bound = false
-
-local function flat(v: Vector3): Vector3
-	local f = Vector3.new(v.X, 0, v.Z)
-	return if f.Magnitude > 1e-4 then f.Unit else Vector3.zero
+local function onCraneAction(_name: string, state: Enum.UserInputState)
+	if state == Enum.UserInputState.Begin then
+		actionRemote:FireServer()
+	end
+	return Enum.ContextActionResult.Sink
 end
 
--- Ruota il vettore a verso target di al massimo maxAngle (radianti), sul piano orizzontale.
-local function turnToward(from: Vector3, to: Vector3, maxAngle: number): Vector3
-	local a = math.atan2(-from.X, -from.Z)
-	local b = math.atan2(-to.X, -to.Z)
-	local diff = (b - a + math.pi) % (2 * math.pi) - math.pi
-	local angle = a + math.clamp(diff, -maxAngle, maxAngle)
-	return Vector3.new(-math.sin(angle), 0, -math.cos(angle))
-end
-
-local function drive(dt: number)
-	local character = player.Character
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if not humanoid or not root or humanoid.Health <= 0 then
-		return
+local function stop()
+	if connection then
+		connection:Disconnect()
+		connection = nil
 	end
-	local handling = HANDLING[player:GetAttribute("Vehicle") or 0] or HANDLING[3]
-	if not heading then
-		heading = flat(root.CFrame.LookVector)
-		throttle = 0
-	end
-	local dir = heading :: Vector3
-
-	-- Quello che chiede il giocatore (già girato secondo la camera dai comandi di Roblox).
-	local input = Vector3.new(humanoid.MoveDirection.X, 0, humanoid.MoveDirection.Z)
-	local amount = math.min(input.Magnitude, 1)
-	local wanted = 0
-	local steerTo = dir
-	if amount > 0.1 then
-		local want = input.Unit
-		if want:Dot(dir) > -0.35 then
-			wanted = amount
-			steerTo = want
-		else
-			-- Tiri indietro: retromarcia, e il muso gira dalla parte opposta.
-			wanted = -amount * REVERSE
-			steerTo = -want
+	if driving then
+		local state = VehiclePhysics.get(driving)
+		if state then
+			VehiclePhysics.idle(state)
 		end
 	end
-
-	-- Accelera piano, frena più in fretta.
-	local rate = if math.abs(wanted) > math.abs(throttle) and math.sign(wanted) ~= -math.sign(throttle) then handling.accel else BRAKE
-	if throttle < wanted then
-		throttle = math.min(wanted, throttle + rate * dt)
-	else
-		throttle = math.max(wanted, throttle - rate * dt)
-	end
-
-	-- Sterzo: proporzionale alla velocità (da fermo non si gira, tranne i cingoli).
-	local turnRate = math.rad(handling.turnStill + handling.turn * math.min(1, math.abs(throttle) * 1.5))
-	if amount > 0.1 then
-		dir = turnToward(dir, steerTo, turnRate * dt)
-	end
-	heading = dir
-
-	humanoid:Move(dir * throttle, false)
-	root.CFrame = CFrame.lookAt(root.Position, root.Position + dir)
+	driving = nil
+	seat = nil
+	ContextActionService:UnbindAction("BucoGru")
+	ProximityPromptService.Enabled = true
+	player:SetAttribute("BucoAlVolante", nil)
 end
 
-local function refresh()
-	local character = player.Character
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	local seated = humanoid ~= nil and humanoid:GetAttribute("BucoSeduto") == true
-	if seated and not bound then
-		bound = true
-		heading = nil
-		;(humanoid :: Humanoid).AutoRotate = false
-		-- Subito dopo i comandi di Roblox, così possiamo correggere il movimento dello stesso fotogramma.
-		RunService:BindToRenderStep("BucoGuida", Enum.RenderPriority.Input.Value + 1, drive)
-	elseif not seated and bound then
-		bound = false
-		RunService:UnbindFromRenderStep("BucoGuida")
-		if humanoid then
-			humanoid.AutoRotate = true
+local function start(model: Model, vehicleSeat: VehicleSeat)
+	stop()
+	driving = model
+	seat = vehicleSeat
+	player:SetAttribute("BucoAlVolante", model:GetAttribute("Guida"))
+	connection = RunService.PreSimulation:Connect(function(dt)
+		local current = driving
+		local s = seat
+		if not current or not s or not current.Parent then
+			stop()
+			return
+		end
+		local state = VehiclePhysics.get(current)
+		if state then
+			VehiclePhysics.step(state, dt, s.ThrottleFloat, s.SteerFloat, false)
+		end
+	end)
+	if model:GetAttribute("Guida") == "GruGigante" then
+		-- In cabina i prompt degli oggetti sono lontani: E serve al gancio.
+		ProximityPromptService.Enabled = false
+		ContextActionService:BindAction("BucoGru", onCraneAction, true, Enum.KeyCode.E, Enum.KeyCode.ButtonX)
+		ContextActionService:SetTitle("BucoGru", T.hook_button)
+		ContextActionService:SetPosition("BucoGru", UDim2.new(1, -170, 1, -150))
+	end
+end
+
+local function onSeat(humanoid: Humanoid)
+	local part = humanoid.SeatPart
+	if part and part:IsA("VehicleSeat") and part.Name == "PostoGuida" then
+		local model = part.Parent
+		if model and model:IsA("Model") and model:GetAttribute("Proprietario") == player.UserId then
+			start(model, part)
+			return
 		end
 	end
+	stop()
 end
 
 local function watch(character: Model)
-	bound = false
-	pcall(function()
-		RunService:UnbindFromRenderStep("BucoGuida")
-	end)
+	stop()
 	local humanoid = character:WaitForChild("Humanoid", 10) :: Humanoid?
 	if humanoid then
-		humanoid:GetAttributeChangedSignal("BucoSeduto"):Connect(refresh)
-		refresh()
+		humanoid:GetPropertyChangedSignal("SeatPart"):Connect(function()
+			onSeat(humanoid)
+		end)
+		onSeat(humanoid)
 	end
 end
 

@@ -1,5 +1,8 @@
--- Interfaccia: contatore del buco, veicolo, avvisi, tasto Lancia, negozio (veicoli, Forza, rinascita),
--- Bacheca dei Reperti, timer del Gettone d'Oro, scossa della camera e suoni degli eventi dal buco.
+-- Interfaccia: monete in alto a destra, pannello del buco a destra (strato, metri, carico), pulsanti
+-- grandi a sinistra (Negozio [B], Reperti [R]), barra dei veicoli in basso (tasti 1-5), avvisi,
+-- tasto Lancia/Scarica/Sgancia (F), negozio (veicoli, Forza, rinascita), Bacheca dei Reperti,
+-- timer del Gettone d'Oro, scossa della camera e suoni degli eventi dal buco.
+-- Stile pulito: schede bianche, testo scuro, blu per le azioni, verde per comprare.
 -- Testi in italiano o inglese in base alla lingua del giocatore.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -9,6 +12,8 @@ local Workspace = game:GetService("Workspace")
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local StarterGui = game:GetService("StarterGui")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
@@ -22,6 +27,8 @@ local throwRemote = remotes:WaitForChild("Throw") :: RemoteEvent
 local buyRemote = remotes:WaitForChild("Buy") :: RemoteFunction
 local buyForceRemote = remotes:WaitForChild("BuyForce") :: RemoteFunction
 local rebirthRemote = remotes:WaitForChild("Rebirth") :: RemoteFunction
+local selectRemote = remotes:WaitForChild("SelectVehicle") :: RemoteEvent
+local UI = Style.ui
 
 local player = Players.LocalPlayer
 
@@ -40,6 +47,10 @@ end
 
 local function myVehicle(): number
 	return player:GetAttribute("Vehicle") or 1
+end
+
+local function activeVehicle(): number
+	return player:GetAttribute("VeicoloAttivo") or 1
 end
 
 local function myForce(): number
@@ -128,19 +139,37 @@ local function shine(object: GuiObject)
 	gradient.Parent = object
 end
 
+-- Le schede sono chiare: i colori chiari dei testi (oro, menta, bianco) diventano versioni scure leggibili.
+local function ink(color: Color3): Color3
+	local function near(a: Color3, b: Color3): boolean
+		return math.abs(a.R - b.R) + math.abs(a.G - b.G) + math.abs(a.B - b.B) < 0.12
+	end
+	if near(color, C.gold) or near(color, C.goldLight) or near(color, Color3.fromRGB(255, 210, 60)) then
+		return UI.amber
+	elseif near(color, C.mint) then
+		return UI.green
+	elseif near(color, Color3.fromRGB(180, 180, 190)) or near(color, Color3.fromRGB(200, 190, 210)) then
+		return UI.textSoft
+	elseif color.R + color.G + color.B > 2.4 then
+		return UI.text
+	end
+	return color
+end
+
 local function label(props: { [string]: any }, parent: Instance): TextLabel
 	local l = Instance.new("TextLabel")
-	l.BackgroundColor3 = C.ink
-	l.BackgroundTransparency = 0.12
-	l.TextColor3 = Color3.new(1, 1, 1)
+	l.BackgroundColor3 = UI.panel
+	l.BackgroundTransparency = 0.04
+	l.TextColor3 = UI.text
 	l.Font = Style.font
 	l.TextScaled = true
 	for key, value in props do
 		(l :: any)[key] = value
 	end
+	l.TextColor3 = ink(l.TextColor3)
 	rounded(l)
 	if l.BackgroundTransparency < 1 then
-		border(l, C.inkSoft)
+		border(l, UI.stroke, 1.5)
 		local padding = Instance.new("UIPadding")
 		padding.PaddingTop = UDim.new(0, 5)
 		padding.PaddingBottom = UDim.new(0, 5)
@@ -168,7 +197,7 @@ end
 
 local function button(props: { [string]: any }, parent: Instance): TextButton
 	local b = Instance.new("TextButton")
-	b.BackgroundColor3 = Color3.fromRGB(52, 190, 110)
+	b.BackgroundColor3 = UI.green
 	b.TextColor3 = Color3.new(1, 1, 1)
 	b.Font = Style.font
 	b.TextScaled = true
@@ -177,7 +206,7 @@ local function button(props: { [string]: any }, parent: Instance): TextButton
 		(b :: any)[key] = value
 	end
 	rounded(b)
-	border(b, C.ink)
+	border(b, b.BackgroundColor3:Lerp(Color3.new(0, 0, 0), 0.25), 2)
 	shine(b)
 	local padding = Instance.new("UIPadding")
 	padding.PaddingTop = UDim.new(0, 6)
@@ -187,9 +216,9 @@ local function button(props: { [string]: any }, parent: Instance): TextButton
 	padding.Parent = b
 	local textStroke = Instance.new("UIStroke")
 	textStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
-	textStroke.Color = C.ink
-	textStroke.Thickness = 1.5
-	textStroke.Transparency = 0.3
+	textStroke.Color = Color3.new(0, 0, 0)
+	textStroke.Thickness = 1
+	textStroke.Transparency = 0.75
 	textStroke.Parent = b
 	-- Si gonfia sotto il mouse e si schiaccia quando lo premi.
 	local scale = Instance.new("UIScale")
@@ -213,57 +242,179 @@ end
 
 -- Pannello grande (negozio, Reperti): inchiostro con bordo dorato e titolo.
 local function panel(frame: Frame)
-	frame.BackgroundColor3 = C.ink
-	frame.BackgroundTransparency = 0.04
-	rounded(frame, 18)
-	border(frame, C.gold, 4)
-	local gradient = Instance.new("UIGradient")
-	gradient.Rotation = 90
-	gradient.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(170, 160, 200))
-	gradient.Parent = frame
+	frame.BackgroundColor3 = UI.panel
+	frame.BackgroundTransparency = 0
+	rounded(frame, 16)
+	border(frame, UI.stroke, 2)
+	-- Fascia del titolo, azzurra.
+	local header = Instance.new("Frame")
+	header.Name = "Testata"
+	header.Size = UDim2.new(1, 0, 0, 58)
+	header.BackgroundColor3 = UI.header
+	header.BorderSizePixel = 0
+	header.ZIndex = 0
+	header.Parent = frame
+	rounded(header, 16)
+	local line = Instance.new("Frame")
+	line.Size = UDim2.new(1, 0, 0, 2)
+	line.Position = UDim2.fromOffset(0, 56)
+	line.BackgroundColor3 = UI.stroke
+	line.BorderSizePixel = 0
+	line.Parent = frame
 end
 
--- Contatore in alto
-local counter = label({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 10), Size = UDim2.fromOffset(420, 46), Text = "" }, gui)
--- Barra dello strato sotto il contatore: si riempie man mano che il buco si riempie.
-local layerBar = Instance.new("Frame")
-layerBar.AnchorPoint = Vector2.new(0.5, 0)
-layerBar.Position = UDim2.new(0.5, 0, 0, 58)
-layerBar.Size = UDim2.fromOffset(360, 12)
-layerBar.BackgroundColor3 = C.ink
-layerBar.Parent = gui
-rounded(layerBar, 6)
-border(layerBar, C.inkSoft, 2)
-local layerFill = Instance.new("Frame")
-layerFill.Size = UDim2.fromScale(0, 1)
-layerFill.BackgroundColor3 = Color3.new(1, 1, 1)
-layerFill.Parent = layerBar
-rounded(layerFill, 6)
-local fillGradient = Instance.new("UIGradient")
-fillGradient.Color = ColorSequence.new(C.mint, C.ring)
-fillGradient.Parent = layerFill
+-- Monete in alto a destra: fanno un saltello quando aumentano.
+local coinsLabel = label({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 64), Size = UDim2.fromOffset(200, 50), Text = "🪙 0", TextColor3 = UI.amber, TextXAlignment = Enum.TextXAlignment.Right }, gui)
+local coinsScale = Instance.new("UIScale")
+coinsScale.Parent = coinsLabel
 
--- Avviso sotto il contatore
-local banner = label({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 80), Size = UDim2.fromOffset(600, 46), Visible = false, Text = "", TextColor3 = C.goldLight }, gui)
+-- Pannello del buco a destra: strato, metri che mancano con la barra, carico del veicolo.
+local side = Instance.new("Frame")
+side.Name = "PannelloBuco"
+side.AnchorPoint = Vector2.new(1, 0.5)
+side.Position = UDim2.new(1, -16, 0.42, 0)
+side.Size = UDim2.fromOffset(270, 196)
+side.BackgroundColor3 = UI.panel
+side.BackgroundTransparency = 0.04
+side.Parent = gui
+rounded(side, 14)
+border(side, UI.stroke, 1.5)
+
+local function sideLabel(text: string, y: number, height: number, color: Color3?, font: Enum.Font?): TextLabel
+	return label({ Position = UDim2.fromOffset(16, y), Size = UDim2.new(1, -32, 0, height), BackgroundTransparency = 1, Text = text, TextColor3 = color or UI.text, Font = font or Style.font, TextXAlignment = Enum.TextXAlignment.Left }, side)
+end
+
+local function bar(y: number, color: Color3): (Frame, Frame)
+	local back = Instance.new("Frame")
+	back.Position = UDim2.fromOffset(16, y)
+	back.Size = UDim2.new(1, -32, 0, 12)
+	back.BackgroundColor3 = UI.panelSoft
+	back.Parent = side
+	rounded(back, 6)
+	local fill = Instance.new("Frame")
+	fill.Size = UDim2.fromScale(0, 1)
+	fill.BackgroundColor3 = color
+	fill.Parent = back
+	rounded(fill, 6)
+	return back, fill
+end
+
+local layerTitle = sideLabel("", 12, 24, UI.accentDark)
+local counter = sideLabel("", 40, 20, UI.textSoft, Style.fontBody)
+local _, layerFill = bar(66, UI.accent)
+local loadTitle = sideLabel(T.load_title, 92, 22, UI.text)
+local loadText = sideLabel("", 116, 18, UI.textSoft, Style.fontBody)
+local loadBar, loadFill = bar(140, UI.green)
+local multiplierLabel = sideLabel("", 164, 20, UI.green, Style.fontBody)
+
+-- Avviso in alto al centro
+local banner = label({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 70), Size = UDim2.fromOffset(600, 46), Visible = false, Text = "", TextColor3 = UI.text }, gui)
 local bannerScale = Instance.new("UIScale")
 bannerScale.Parent = banner
 
--- Aiuto in basso
-local hint = label({ AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -20), Size = UDim2.fromOffset(540, 38), Text = T.pick_hint, Font = Style.fontBody, BackgroundTransparency = 0.3 }, gui)
+-- Aiuto sopra la barra dei veicoli
+local hint = label({ AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -132), Size = UDim2.fromOffset(560, 32), Text = T.pick_hint, Font = Style.fontBody, TextColor3 = UI.text, BackgroundTransparency = 0.15 }, gui)
 
--- Veicolo e tasto negozio a sinistra
--- Monete in grande, sopra il veicolo: fanno un saltello quando aumentano.
-local coinsLabel = label({ AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, -80), Size = UDim2.fromOffset(220, 48), Text = "🪙 0", TextColor3 = C.gold, TextXAlignment = Enum.TextXAlignment.Left }, gui)
-local coinsScale = Instance.new("UIScale")
-coinsScale.Parent = coinsLabel
-local vehicleLabel = label({ AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, -30), Size = UDim2.fromOffset(220, 36), Text = "", Font = Style.fontBody }, gui)
-local shopButton = button({ AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 16), Size = UDim2.fromOffset(220, 48), BackgroundColor3 = C.coral, Text = "🚜  " .. T.shop }, gui)
-local relicsButton = button({ AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 70), Size = UDim2.fromOffset(220, 48), BackgroundColor3 = C.plum, Text = "💎  " .. T.relics }, gui)
-local multiplierLabel = label({ AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0.5, 118), Size = UDim2.fromOffset(220, 32), Text = "", TextColor3 = C.mint, Font = Style.fontBody }, gui)
+-- Pulsanti grandi a sinistra, con il tasto scritto nell'angolo.
+local function sideButton(icon: string, text: string, key: string, y: number, color: Color3): TextButton
+	local b = button({ AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 16, 0.42, y), Size = UDim2.fromOffset(96, 96), BackgroundColor3 = color, Text = "" }, gui)
+	label({ Size = UDim2.new(1, 0, 0.62, 0), BackgroundTransparency = 1, Text = icon, TextColor3 = Color3.new(1, 1, 1) }, b).TextColor3 = Color3.new(1, 1, 1)
+	local name = label({ Position = UDim2.fromScale(0, 0.62), Size = UDim2.new(1, 0, 0.32, 0), BackgroundTransparency = 1, Text = text, Font = Style.font }, b)
+	name.TextColor3 = Color3.new(1, 1, 1)
+	local badge = label({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 8, 0, -12), Size = UDim2.fromOffset(30, 30), Text = key, TextColor3 = UI.text, BackgroundTransparency = 0 }, b)
+	badge.ZIndex = 3
+	return b
+end
+local shopButton = sideButton("🛒", T.shop, "B", -58, UI.accent)
+local relicsButton = sideButton("💎", T.relics, "R", 52, Color3.fromRGB(132, 84, 210))
 
--- Timer del Gettone d'Oro, sotto il contatore (solo quando è attivo)
-local goldLabel = label({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 134), Size = UDim2.fromOffset(320, 34), BackgroundColor3 = Color3.fromRGB(120, 86, 10), TextColor3 = C.goldLight, Visible = false, Text = "" }, gui)
-border(goldLabel, C.gold, 3)
+-- Timer del Gettone d'Oro, sotto l'avviso (solo quando è attivo)
+local goldLabel = label({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 124), Size = UDim2.fromOffset(320, 34), BackgroundColor3 = Color3.fromRGB(255, 246, 214), TextColor3 = UI.amber, Visible = false, Text = "" }, gui)
+border(goldLabel, UI.amber, 2)
+
+local openShop: () -> () = function() end
+
+-- Barra dei veicoli in basso: anteprima 3D, nome, tasto. Lucchetto e prezzo se non è ancora tuo.
+type Slot = { button: TextButton, stroke: UIStroke, lock: TextLabel, name: TextLabel }
+local slots: { Slot } = {}
+local hotbar = Instance.new("Frame")
+hotbar.AnchorPoint = Vector2.new(0.5, 1)
+hotbar.Position = UDim2.new(0.5, 0, 1, -16)
+hotbar.Size = UDim2.fromOffset(#Config.VEHICLES * 96 - 8, 104)
+hotbar.BackgroundTransparency = 1
+hotbar.Parent = gui
+local function slotPreview(level: number, parent: GuiObject)
+	local frame = Instance.new("ViewportFrame")
+	frame.Size = UDim2.new(1, -8, 1, -30)
+	frame.Position = UDim2.fromOffset(4, 4)
+	frame.BackgroundTransparency = 1
+	frame.Ambient = Color3.fromRGB(170, 170, 180)
+	frame.LightColor = Color3.fromRGB(255, 250, 240)
+	frame.LightDirection = Vector3.new(-1, -1.5, -0.6)
+	frame.Parent = parent
+	task.spawn(function()
+		local folder = ReplicatedStorage:WaitForChild("BucoAnteprime", 30)
+		local source = folder and folder:WaitForChild(tostring(level), 10)
+		if not source then
+			return
+		end
+		local model = (source :: Model):Clone()
+		local center, size = model:GetBoundingBox()
+		model.Parent = frame
+		local camera = Instance.new("Camera")
+		camera.FieldOfView = 30
+		local radius = math.max(size.X, size.Y * 0.8, size.Z) * 0.6
+		local distance = radius / math.tan(math.rad(camera.FieldOfView / 2))
+		camera.CFrame = CFrame.lookAt(center.Position + Vector3.new(distance * 0.75, distance * 0.45, -distance * 0.55), center.Position)
+		camera.Parent = frame
+		frame.CurrentCamera = camera
+	end)
+end
+for level, vehicle in Config.VEHICLES do
+	local b = Instance.new("TextButton")
+	b.Text = ""
+	b.AutoButtonColor = false
+	b.Position = UDim2.fromOffset((level - 1) * 96, 0)
+	b.Size = UDim2.fromOffset(88, 104)
+	b.BackgroundColor3 = UI.panel
+	b.BackgroundTransparency = 0.04
+	b.Parent = hotbar
+	rounded(b, 12)
+	local stroke = Instance.new("UIStroke")
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Color = UI.stroke
+	stroke.Thickness = 1.5
+	stroke.Parent = b
+	slotPreview(level, b)
+	local name = label({ AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -4), Size = UDim2.new(1, -8, 0, 22), BackgroundTransparency = 1, Text = vehicleName(vehicle.id), Font = Style.fontBody, TextColor3 = UI.text }, b)
+	label({ Position = UDim2.fromOffset(4, 4), Size = UDim2.fromOffset(24, 24), Text = tostring(level), TextColor3 = UI.text, BackgroundColor3 = UI.panelSoft, BackgroundTransparency = 0 }, b)
+	local lock = label({ Size = UDim2.new(1, 0, 1, -26), BackgroundColor3 = Color3.fromRGB(230, 234, 240), BackgroundTransparency = 0.25, Text = "🔒", TextColor3 = UI.textSoft, Visible = false }, b)
+	b.MouseButton1Click:Connect(function()
+		clickSound()
+		if level <= myVehicle() then
+			selectRemote:FireServer(level)
+		else
+			openShop()
+		end
+	end)
+	slots[level] = { button = b, stroke = stroke, lock = lock, name = name }
+end
+
+local function refreshHotbar()
+	local owned = myVehicle()
+	local current = activeVehicle()
+	for level, slot in slots do
+		local mine = level <= owned
+		slot.lock.Visible = not mine
+		if not mine then
+			local price = Config.VEHICLES[level].price
+			slot.lock.Text = if goldLeft() > 0 then "🔓" else "🔒 " .. tostring(price)
+		end
+		slot.stroke.Color = if level == current then UI.accent else UI.stroke
+		slot.stroke.Thickness = if level == current then 3 else 1.5
+		slot.name.TextColor3 = if level == current then UI.accentDark else UI.text
+	end
+end
 
 -- Negozio
 local shop = Instance.new("Frame")
@@ -411,7 +562,8 @@ Workspace.DescendantAdded:Connect(addSign)
 local function refreshCounter()
 	local layer = ReplicatedStorage:GetAttribute("HoleLayer") or 1
 	local left = ReplicatedStorage:GetAttribute("HoleLeft") or 0
-	counter.Text = string.format(T.counter, layer, left)
+	layerTitle.Text = string.format(T.layer_title, layer)
+	counter.Text = string.format(T.left_m, left)
 	local depth = ReplicatedStorage:GetAttribute("HoleDepth") or 1
 	tween(layerFill, 0.3, { Size = UDim2.fromScale(math.clamp(1 - left / math.max(depth, 1), 0, 1), 1) })
 end
@@ -425,7 +577,6 @@ local function refreshShop()
 	local coins = myCoins()
 	local free = goldLeft() > 0
 	coinsLabel.Text = "🪙 " .. tostring(coins)
-	vehicleLabel.Text = string.format(T.vehicle, vehicleName(Config.VEHICLES[level].id))
 	multiplierLabel.Text = string.format(T.multiplier, player:GetAttribute("Multiplier") or 1)
 
 	local force = myForce()
@@ -484,11 +635,11 @@ local function refreshBoard()
 		if owned[relic.id] then
 			count += 1
 			cell.Text = relicName(relic.id)
-			cell.TextColor3 = Config.RELIC_RARITIES[relic.rarity].color
+			cell.TextColor3 = Config.RELIC_RARITIES[relic.rarity].color:Lerp(Color3.new(0, 0, 0), 0.35)
 			cell.BackgroundTransparency = 0.1
 		else
 			cell.Text = T.unknown
-			cell.TextColor3 = Color3.fromRGB(110, 110, 120)
+			cell.TextColor3 = UI.locked
 			cell.BackgroundTransparency = 0.5
 		end
 	end
@@ -555,12 +706,19 @@ local function localizePrompt(prompt: ProximityPrompt)
 	local tierIndex = prompt:GetAttribute("Tier")
 	if tierIndex then
 		local tier = Config.TIERS[tierIndex]
-		prompt.ActionText = T.pickup
-		if myVehicle() >= tier.vehicle then
+		local wheel = player:GetAttribute("BucoAlVolante")
+		local level = if wheel or activeVehicle() == 2 then activeVehicle() else 1
+		prompt.ActionText = if wheel == "GruGigante" then T.hook_button elseif level >= 2 then T.load else T.pickup
+		if level >= tier.vehicle then
 			prompt.ObjectText = tierName(tier.id)
+		elseif myVehicle() >= tier.vehicle then
+			prompt.ObjectText = string.format(T.needs_key, tierName(tier.id), vehicleName(Config.VEHICLES[tier.vehicle].id), tier.vehicle)
 		else
 			prompt.ObjectText = string.format(T.needs, tierName(tier.id), vehicleName(Config.VEHICLES[tier.vehicle].id))
 		end
+	elseif prompt:GetAttribute("Guida") then
+		prompt.ActionText = T.drive
+		prompt.ObjectText = vehicleName(Config.VEHICLES[prompt:GetAttribute("Guida")].id)
 	elseif prompt:GetAttribute("Chest") then
 		prompt.ActionText = T.open
 		prompt.ObjectText = T.treasure
@@ -592,15 +750,52 @@ local function onThrow(_name: string, state: Enum.UserInputState)
 	return Enum.ContextActionResult.Sink
 end
 
+-- Cosa fa F adesso e cosa dice l'aiuto in basso, in base a cosa stai usando.
 local function refreshCarry()
 	local carrying = player:GetAttribute("Carrying")
-	if carrying then
-		ContextActionService:BindAction("BucoThrow", onThrow, true, Enum.KeyCode.F, Enum.KeyCode.ButtonR2)
-		ContextActionService:SetTitle("BucoThrow", T.throw)
+	local mode = player:GetAttribute("ModoCarico")
+	local load = player:GetAttribute("Carico") or 0
+	local capacity = player:GetAttribute("CaricoMax") or 0
+	local wheel = player:GetAttribute("BucoAlVolante")
+	local level = activeVehicle()
+
+	-- Pannello del carico: solo con un veicolo che ha un cassone.
+	local hasBed = capacity > 0
+	loadTitle.Visible = hasBed
+	loadText.Visible = hasBed
+	loadBar.Visible = hasBed
+	if hasBed then
+		loadText.Text = string.format(T.load_text, load, capacity)
+		tween(loadFill, 0.25, { Size = UDim2.fromScale(math.clamp(load / capacity, 0, 1), 1) })
+		loadFill.BackgroundColor3 = if load >= capacity then UI.amber else UI.green
+	end
+
+	local action: string? = nil
+	if carrying and mode == "gancio" then
+		action = T.release
+		hint.Text = string.format(T.hook_hint, tierName(carrying))
+	elseif carrying then
+		action = T.throw
 		hint.Text = string.format(T.carry_hint, tierName(carrying))
+	elseif load > 0 and (wheel or level == 2) then
+		action = T.dump
+		hint.Text = if level == 2 then T.dump_hint_carriola else T.dump_hint
+	elseif wheel == "GruGigante" then
+		hint.Text = T.crane_hint
+	elseif wheel then
+		hint.Text = T.drive_hint
+	elseif level >= 3 then
+		hint.Text = T.walk_to_vehicle
+	elseif level == 2 then
+		hint.Text = T.carriola_hint
+	else
+		hint.Text = T.pick_hint
+	end
+	if action then
+		ContextActionService:BindAction("BucoThrow", onThrow, true, Enum.KeyCode.F, Enum.KeyCode.ButtonR2)
+		ContextActionService:SetTitle("BucoThrow", action)
 	else
 		ContextActionService:UnbindAction("BucoThrow")
-		hint.Text = T.pick_hint
 	end
 end
 
@@ -619,13 +814,19 @@ local function showBanner(text: string, seconds: number)
 	end)
 end
 
-notifyRemote.OnClientEvent:Connect(function(key: string, a: any, b: any)
+notifyRemote.OnClientEvent:Connect(function(key: string, a: any, b: any, c: any)
 	local text = T[key]
 	if not text then
 		return
 	end
 	if key == "need_vehicle" or key == "bought" then
 		text = string.format(text, vehicleName(a))
+	elseif key == "use_vehicle" then
+		text = string.format(text, vehicleName(a), b)
+	elseif key == "loaded" then
+		text = string.format(text, tierName(a), b, c)
+	elseif key == "hooked" then
+		text = string.format(text, tierName(a))
 	elseif key == "filled" then
 		text = string.format(text, a, b)
 	elseif key == "layer_done" or key == "chest" or key == "force_bought" then
@@ -660,27 +861,56 @@ notifyRemote.OnClientEvent:Connect(function(key: string, a: any, b: any)
 	showBanner(text, if long then 5 else 2.5)
 end)
 
+openShop = function()
+	shop.Visible = true
+	board.Visible = false
+	refreshShop()
+end
+
 -- Il chiosco nella piazzetta apre il negozio.
 game:GetService("ProximityPromptService").PromptTriggered:Connect(function(prompt: ProximityPrompt)
 	if prompt:GetAttribute("Shop") then
-		shop.Visible = true
-		board.Visible = false
-		refreshShop()
+		openShop()
 	end
 end)
 
-shopButton.MouseButton1Click:Connect(function()
+local function toggleShop()
 	shop.Visible = not shop.Visible
 	board.Visible = false
 	refreshShop()
-end)
-closeButton.MouseButton1Click:Connect(function()
-	shop.Visible = false
-end)
-relicsButton.MouseButton1Click:Connect(function()
+end
+local function toggleBoard()
 	board.Visible = not board.Visible
 	shop.Visible = false
 	refreshBoard()
+end
+shopButton.MouseButton1Click:Connect(toggleShop)
+closeButton.MouseButton1Click:Connect(function()
+	shop.Visible = false
+end)
+relicsButton.MouseButton1Click:Connect(toggleBoard)
+
+-- Tasti: 1-5 veicoli, B negozio, R Reperti. La barra degli strumenti di Roblox non serve (niente Tool).
+pcall(function()
+	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
+end)
+local NUMBER_KEYS = { Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three, Enum.KeyCode.Four, Enum.KeyCode.Five }
+UserInputService.InputBegan:Connect(function(input, processed)
+	if processed or UserInputService:GetFocusedTextBox() then
+		return
+	end
+	local level = table.find(NUMBER_KEYS, input.KeyCode)
+	if level then
+		if level <= myVehicle() then
+			selectRemote:FireServer(level)
+		else
+			openShop()
+		end
+	elseif input.KeyCode == Enum.KeyCode.B then
+		toggleShop()
+	elseif input.KeyCode == Enum.KeyCode.R then
+		toggleBoard()
+	end
 end)
 boardClose.MouseButton1Click:Connect(function()
 	board.Visible = false
@@ -688,9 +918,19 @@ end)
 
 ReplicatedStorage:GetAttributeChangedSignal("HoleLeft"):Connect(refreshCounter)
 ReplicatedStorage:GetAttributeChangedSignal("HoleLayer"):Connect(refreshCounter)
-player:GetAttributeChangedSignal("Carrying"):Connect(refreshCarry)
+for _, name in { "Carrying", "ModoCarico", "Carico", "CaricoMax" } do
+	player:GetAttributeChangedSignal(name):Connect(refreshCarry)
+end
+for _, name in { "BucoAlVolante", "VeicoloAttivo" } do
+	player:GetAttributeChangedSignal(name):Connect(function()
+		refreshCarry()
+		refreshHotbar()
+		localizeAll()
+	end)
+end
 player:GetAttributeChangedSignal("Vehicle"):Connect(function()
 	refreshShop()
+	refreshHotbar()
 	localizeAll()
 end)
 player:GetAttributeChangedSignal("Force"):Connect(refreshShop)
@@ -741,4 +981,5 @@ refreshShop()
 refreshBoard()
 refreshGold()
 refreshCarry()
+refreshHotbar()
 localizeAll()

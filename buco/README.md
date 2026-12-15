@@ -16,16 +16,17 @@ Per le prove c'è anche un menu (solo in Studio): `Config.TEST_MENU = true` most
 
 ## Come si gioca
 
-- Al centro della mappa c'è un buco nero senza fondo. In alto c'è il contatore: **Strato 1 · Mancano 150 m**.
-- Avvicinati a un oggetto e premi **E** (o tocca il pulsante) per sollevarlo sopra la testa.
-- Vai vicino al bordo del buco e premi **F** (sul telefono il pulsante **Lancia**, sul controller **R2**): l'oggetto vola con la fisica.
-- Ogni oggetto che cade nel buco riempie metri e ti dà monete. Più è grande, più vale.
-- Gli oggetti grandi stanno più lontani dal buco: sassi vicino, poi barili, auto, case e montagne ai bordi della mappa.
-- Con le monete compri **veicoli** (pulsante a sinistra): Mani → Carriola → Pickup → Camion → Gru gigante. Ogni veicolo ti fa portare oggetti più pesanti e correre più veloce.
-- Quando uno strato è pieno: bonus a tutti quelli che hanno aiutato, tre tesori sparati fuori dal buco e uno strato nuovo più profondo (con monete in più).
-- Ogni 1-2 minuti **qualcosa esce dal buco**, annunciato da un rombo e da una scossa della camera: un tesoro (70%), un Reperto per tutti quelli che lo toccano (20%) o una **creatura** (10%). La creatura insegue i giocatori per 20 secondi e fa cadere l'oggetto che porti (nessun danno): colpita 5 volte con oggetti lanciati torna nel buco e lascia monete a chi l'ha colpita.
-- Rarissimo (1 su 2.000 eventi): il **Gettone d'Oro**, un forziere d'oro con un fascio di luce. Chi lo tocca per primo ha veicoli e Forza gratis e monete ×2 per 7 giorni reali; quello che compra resta suo.
+- Al centro della mappa c'è un buco nero senza fondo. A destra c'è il pannello dello strato: **Strato 1 · Mancano 150 m**.
+- **Mani**: avvicinati a un sasso e premi **E**: lo prendi in braccio (le mani lo tengono davvero). **F** lo lancia.
+- **Carriola** (tasto 2): E carica sassi e barili nella vasca, F la rovescia al bordo del buco.
+- **Pickup** (3) e **Camion** (4): compaiono accanto a te; E al posto di guida per salire, Spazio per scendere. Si guidano con la fisica vera (sospensioni, sterzo, retromarcia). Da seduto E carica gli oggetti nel cassone; fai retromarcia fino ai fermaruote del buco e premi F: la sponda si abbassa o il cassone si ribalta e il carico cade nel buco.
+- **Gru gigante** (5): cingoli, braccio con fune vera. E cala il gancio e aggancia l'oggetto sotto la punta del braccio, F lo sgancia sopra il buco.
+- Gli oggetti: sassi (a mano), barili (Carriola), auto pressate (Pickup), container (Camion), massi giganti (Gru). Più sono grandi, più stanno lontani dal buco e più valgono.
+- Con le monete compri i veicoli (barra in basso, tasto **B** o il chiosco) e la Forza di lancio.
+- Quando uno strato è pieno: bonus a chi ha aiutato, tre tesori e uno strato nuovo più profondo.
+- Ogni 1-2 minuti **qualcosa esce dal buco**: un tesoro, un Reperto o una creatura che ti fa cadere quello che porti (colpiscila 5 volte con oggetti lanciati). Rarissimo il **Gettone d'Oro**.
 - Se cadi nel buco, il buco ti sputa fuori.
+- Grafica ancora più vera: modelli gratuiti del Toolbox, vedi `MODELLI_GRATUITI.md`.
 
 ## File
 
@@ -36,7 +37,13 @@ Per le prove c'è anche un menu (solo in Studio): `Config.TEST_MENU = true` most
 - `src/shared/Texts.luau`: testi in italiano e inglese.
 - `src/server/Main.server.luau`: collega tutto, negozio, controllo del buco, eventi.
 - `src/server/World.luau`: costruisce mappa, buco, oggetti e tesori con parti di Roblox (nessun asset esterno).
-- `src/server/Carry.luau`: raccogli e lancia.
+- `src/server/Carry.luau`: prendere in mano, caricare nei cassoni, scaricare, gancio della Gru.
+- `src/server/Vehicles.luau`: sceglie, fa comparire e tiene fermi i veicoli; sedile di guida; cassone che si ribalta.
+- `src/server/VehicleModels.luau`: Carriola, Pickup, Camion e Gru fatti con le parti (telaio fisico, ruote, cassone, fune).
+- `src/shared/VehiclePhysics.luau`: fisica dei veicoli (sospensioni, gomme, motore, freni, cingoli).
+- `src/client/Driving.client.luau`: guida del veicolo su cui sei seduto; tasto E della Gru.
+- `src/client/Pose.client.luau`: mani vere (IK), pose, ruote che girano e sterzano.
+- `src/first/Caricamento.client.luau`: schermata di caricamento.
 - `src/server/Hole.luau`: strati, metri che mancano, premi.
 - `src/server/PlayerData.luau`: monete, veicolo, metri, Forza, rinascite, Reperti e Gettone d'Oro salvati con DataStore.
 - `src/server/Relics.luau`: estrazione dei Reperti, doppioni in monete, garanzia del Mitico.
@@ -47,6 +54,5 @@ Per le prove c'è anche un menu (solo in Studio): `Config.TEST_MENU = true` most
 
 ## Limiti del prototipo (da fare)
 
-- I veicoli per ora sono livelli di trasporto e velocità, non mezzi da guidare.
 - Il buco è per server, per scelta: ogni server nuovo riparte dallo strato 1 (restano i progressi del giocatore).
-- Grafica fatta con parti semplici. I suoni degli eventi sono pronti nel codice ma senza ID: si scelgono in Studio e si scrivono in `Config.SOUNDS`.
+- Grafica fatta con parti di Roblox (si può migliorare con modelli gratuiti, vedi `MODELLI_GRATUITI.md`). I suoni degli eventi sono pronti nel codice ma senza ID: si scelgono in Studio e si scrivono in `Config.SOUNDS`.

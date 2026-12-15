@@ -75,14 +75,17 @@ camera().FieldOfView = Style.cameraFov
 
 -- Porta la camera alla distanza giusta per il veicolo (Mani vicina, Gru lontana).
 local function zoomForVehicle()
-	local level = player:GetAttribute("Vehicle") or 1
+	-- Al volante la camera si allontana in base al veicolo; a piedi (anche con la Carriola) resta vicina.
+	local active = player:GetAttribute("VeicoloAttivo") or 1
+	local level = if player:GetAttribute("BucoAlVolante") then active elseif active == 2 then 2 else 1
 	local distance = Style.cameraZoom[level] or Style.cameraZoom[1]
 	player.CameraMinZoomDistance = distance
 	task.wait(0.15)
 	player.CameraMinZoomDistance = 0.5
 end
 
-player:GetAttributeChangedSignal("Vehicle"):Connect(zoomForVehicle)
+player:GetAttributeChangedSignal("VeicoloAttivo"):Connect(zoomForVehicle)
+player:GetAttributeChangedSignal("BucoAlVolante"):Connect(zoomForVehicle)
 player.CharacterAdded:Connect(function()
 	task.wait(0.5)
 	camera().FieldOfView = Style.cameraFov
