@@ -6,6 +6,7 @@ local Workspace = game:GetService("Workspace")
 local Config = require(ReplicatedStorage.Shared.Config)
 local Style = require(ReplicatedStorage.Shared.Style)
 local Models = require(script.Parent.Models)
+local VehicleModels = require(script.Parent.VehicleModels)
 
 local C = Style.colors
 local make = Models.make
@@ -21,10 +22,16 @@ function Showroom.inZone(p: Vector3, margin: number): boolean
 		and p.Z > Showroom.zoneMin.Z - margin and p.Z < Showroom.zoneMax.Z + margin
 end
 
+-- Solo da guardare: niente fisica, niente sedili, niente luci dei fari.
 local function strip(model: Model)
 	for _, d in model:GetDescendants() do
-		if d:IsA("ParticleEmitter") then
+		if d:IsA("ParticleEmitter") or d:IsA("Constraint") or d:IsA("VectorForce") or d:IsA("Torque") or d:IsA("ProximityPrompt") or d:IsA("SpotLight") then
 			d:Destroy()
+		elseif d:IsA("VehicleSeat") then
+			d.Disabled = true
+			d.Anchored = true
+			d.CanCollide = false
+			d.CanTouch = false
 		elseif d:IsA("BasePart") then
 			d.Anchored = true
 			d.CanCollide = false
@@ -42,7 +49,7 @@ local function buildPreviews()
 	local folder = Instance.new("Folder")
 	folder.Name = "BucoAnteprime"
 	for level, vehicle in Config.VEHICLES do
-		local model = Models.vehicle(vehicle.id)
+		local model = VehicleModels.build(vehicle.id)
 		if not model then
 			model = Models.object(Config.TIERS[1])
 		end
@@ -66,7 +73,7 @@ function Showroom.build()
 	local x = ORIGIN.X
 	for level, vehicle in Config.VEHICLES do
 		if level > 1 then
-			local model = Models.vehicle(vehicle.id)
+			local model = VehicleModels.build(vehicle.id)
 			if model then
 				strip(model)
 				model.Name = vehicle.id

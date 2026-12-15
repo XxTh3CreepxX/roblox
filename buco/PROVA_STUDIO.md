@@ -188,36 +188,43 @@ In `Config.SOUNDS` ci sono le voci nuove (throw, swallow, layer, coins, click, b
 ## Modelli importati (facoltativo, più avanti)
 Se vuoi sostituire un modello con uno Kenney CC0: importalo con **Importa 3D**, rinominalo come l'oggetto (Sasso, Barile, Auto, Casa, Montagna, Tesoro, GettoneOro, Carriola, Pickup, Camion, GruGigante) e mettilo in una cartella **Modelli** dentro **ServerStorage**. Il gioco lo usa al posto di quello fatto dal codice; gli script dentro vengono tolti da soli.
 
-# Prova del realismo (lancio, presa, veicoli, buco, negozio 3D)
+# Prova dei veicoli veri, delle mani e della nuova interfaccia (A18)
 
-Stessa preparazione (`rojo serve`, Connect, Output aperto). Per provare i veicoli in fretta metti `Config.TEST_MENU = true` e usa il pulsante TEST, oppure `Config.TEST_START_VEHICLE` (1-5). Alla fine rimetti i valori di test.
+Stessa preparazione: nella cartella `roblox` fai `git pull`, poi in `buco` lancia `rojo serve`, in Studio **Connect** e **Play**, finestra **Output** aperta. Per provare i veicoli in fretta metti `Config.TEST_MENU = true` (pulsante TEST) oppure `Config.TEST_START_COINS = 50000` e compra dal negozio. Alla fine rimetti i valori di test.
 
-## 1. Presa e lancio
-- [ ] A piedi: E su un sasso, il sasso sale piano fino alle mani e il personaggio lo regge con le braccia in avanti (niente sasso sopra la testa).
-- [ ] F lancia subito, al primo colpo, anche se lo premi mentre il sasso sta ancora salendo. Il sasso non resta mai sospeso.
-- [ ] Lanciando a mano le braccia fanno il movimento del lancio.
-- [ ] L'oggetto lanciato non ti rimbalza addosso e non ti spinge.
-- [ ] Carriola: il personaggio tiene le stanghe e il carico sta nella vasca.
-- [ ] Pickup e Camion: il personaggio è seduto al volante, il carico sta nel cassone dietro (l'auto nel cassone del Camion, non sopra la testa).
-- [ ] Gru: il carico resta appeso a un cavo sotto il braccio, poco sopra il terreno.
+Serve un avatar **R15** per le mani vere (con R6 le braccia fanno la posa vecchia).
 
-## 2. Guida
-- [ ] Con Pickup, Camion e Gru il veicolo accelera piano, non gira su sé stesso da fermo (la Gru sì, ma lentamente), sterza mentre va e tirando indietro va in retromarcia.
-- [ ] Le ruote (e i rulli della Gru) girano quando ti muovi.
-- [ ] Il veicolo resta appoggiato a terra, non affonda e non vola. Se vedi il veicolo troppo alto o troppo basso, scrivimi con quale avatar (R15 o R6).
+## 1. Caricamento e interfaccia
+- [ ] All'avvio c'è la schermata scura con "RIEMPI IL BUCO", la barra blu che avanza e un consiglio; poi sfuma.
+- [ ] In alto a destra le monete; a destra il pannello bianco STRATO con la barra blu; a sinistra i pulsanti grandi Negozio [B] e Reperti [R]; in basso la barra dei veicoli con le anteprime 3D e i numeri 1-5.
+- [ ] I tasti 1-5 cambiano veicolo (quelli non comprati hanno il lucchetto e aprono il negozio). B e R aprono negozio e Reperti.
 
-## 3. Il buco si riempie
-- [ ] Gli oggetti che cadono nel buco atterrano su un cumulo di terra in fondo, restano qualche secondo e poi affondano piano.
-- [ ] Più metri riempi, più il cumulo sale (si vede meglio con oggetti grandi o con il menu TEST che dà monete per comprare veicoli).
-- [ ] Quando lo strato è pieno il cumulo crolla nel vuoto con polvere e scossa, poi riparte dal basso.
+## 2. Mani
+- [ ] E su un sasso: ti chini, il sasso sale alle mani e le mani lo tengono davvero ai lati (gomiti in basso).
+- [ ] F lo lancia con il movimento del braccio. Su un barile o un oggetto più grande compare "usa Carriola (tasto 2)".
 
-## 4. Comparsa degli oggetti ed eventi
-- [ ] Gli oggetti nuovi compaiono lontano da te, appoggiati sul terreno, con una dissolvenza (niente sbuffi, niente oggetti uno sopra l'altro).
-- [ ] Quando esce qualcosa dal buco, insieme escono sassi e zolle che cadono intorno al bordo e dopo qualche secondo spariscono.
+## 3. Carriola (tasto 2)
+- [ ] La carriola è davanti a te, le mani sulle manopole, la ruota gira camminando.
+- [ ] E su sassi e barili li carica nella vasca (al massimo 3 sassi o 1 barile). A destra compare CARICO con la barra verde.
+- [ ] Al bordo del buco F rovescia il carico in avanti e cade nel buco.
 
-## 5. Negozio 3D
-- [ ] Nel negozio ogni veicolo ha la sua anteprima 3D che gira.
-- [ ] Accanto alla piazzetta c'è la vetrina con Carriola, Pickup, Camion e Gru veri su pedane, con cartello nome e prezzo ("Tuo" se lo hai già). Con E vicino al cartello si apre il negozio.
+## 4. Pickup (tasto 3) e Camion (tasto 4)
+- [ ] Il veicolo compare accanto a te, appoggiato a terra con le ruote. E vicino al posto di guida per salire, Spazio per scendere.
+- [ ] Seduto: mani sul volante. W accelera piano, S frena e poi va in retromarcia, A/D sterzano solo mentre si muove. Le ruote davanti girano a destra e a sinistra, tutte rotolano e si abbassano sulle buche.
+- [ ] Il veicolo non vola, non affonda, non si ribalta da solo. Se si ribalta, dopo 3 secondi torna dritto.
+- [ ] Da seduto, E su un oggetto lo carica nel cassone con un arco (Pickup: 1 auto pressata o 2 barili e 2 sassi; Camion: 1 container o 3 auto).
+- [ ] Un sasso lanciato a mano dentro il cassone resta lì e conta come carico.
+- [ ] Fai retromarcia verso il buco: i fermaruote gialli e neri fermano il veicolo sul bordo. F scarica: la sponda del Pickup si abbassa, il cassone del Camion si alza, il carico scivola dietro e cade nel buco.
+- [ ] Premendo di nuovo il tasto del veicolo che stai usando, il veicolo torna accanto a te.
+
+## 5. Gru (tasto 5)
+- [ ] La gru va lenta, gira su sé stessa con A/D. La fune pende dalla punta del braccio con il gancio.
+- [ ] Con la punta del braccio sopra un masso gigante, E: il gancio scende, si aggancia e lo solleva (il masso oscilla un po').
+- [ ] Portalo sopra il buco e premi F: si sgancia e cade.
+
+## 6. Mondo
+- [ ] Gli oggetti sono realistici: sassi irregolari, fusti d'acciaio con nervature, auto pressate a strati, container con lamiera ondulata e porte, massi giganti.
+- [ ] Colori più naturali (prato, sentieri, alberi).
 
 ## Cosa scrivermi
-Le righe che non vanno, le righe rosse dell'Output e, se puoi, uno screenshot di un veicolo con il personaggio seduto.
+Le righe che non vanno, le righe rosse dell'Output (copiale) e, se puoi, uno screenshot del Camion mentre scarica e della Gru con il masso appeso.

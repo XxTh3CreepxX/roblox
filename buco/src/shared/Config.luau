@@ -100,6 +100,24 @@ Config.VEHICLES = {
 	{ id = "GruGigante", price = 22000, speed = 30, minuteValue = 650 },
 }
 
+-- Guida dei veicoli a motore (fisica vera, VehiclePhysics). Velocità in stud al secondo,
+-- accelerazione e frenata in stud al secondo per secondo, sterzo in gradi.
+-- tracks = cingoli (gira su sé stesso, turnRate gradi al secondo).
+Config.DRIVE = {
+	Pickup = { topSpeed = 62, reverseSpeed = 20, accel = 26, brake = 60, coast = 9, steerAngle = 32 },
+	Camion = { topSpeed = 46, reverseSpeed = 15, accel = 15, brake = 42, coast = 7, steerAngle = 28 },
+	GruGigante = { topSpeed = 18, reverseSpeed = 10, accel = 9, brake = 28, coast = 14, steerAngle = 0, tracks = true, turnRate = 32 },
+}
+
+-- Quanto carico entra in ogni veicolo, in "metri" degli oggetti (Sasso 1, Barile 3, Auto 8, Container 25).
+-- Carriola: 3 sassi o 1 barile. Pickup: 1 auto pressata, o 2 barili e 2 sassi. Camion: 1 container o 3 auto.
+-- La Gru porta un oggetto alla volta, appeso al gancio.
+Config.CAPACITY = { Carriola = 3, Pickup = 8, Camion = 25 }
+
+-- A piedi: velocità di camminata, e con la Carriola (più lenta, la spingi).
+Config.WALK_SPEED = 16
+Config.CARRIOLA_SPEED = 13
+
 -- Forza di lancio: ogni livello allunga il lancio di circa 6 stud (base circa 40).
 -- Prezzo del livello N = 60 x 1,8^N, arrotondato. Si compra in ordine; la rinascita la azzera.
 Config.FORCE_LEVELS = 10

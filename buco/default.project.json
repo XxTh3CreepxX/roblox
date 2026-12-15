@@ -28,6 +28,12 @@
       "$properties": {
         "Technology": "Future"
       }
+    },
+    "ReplicatedFirst": {
+      "$className": "ReplicatedFirst",
+      "BucoCaricamento": {
+        "$path": "src/first"
+      }
     }
   }
 }

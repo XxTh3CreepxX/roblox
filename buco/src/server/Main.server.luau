@@ -37,6 +37,13 @@ buyForceRemote.Parent = remotes
 local rebirthRemote = Instance.new("RemoteFunction")
 rebirthRemote.Name = "Rebirth"
 rebirthRemote.Parent = remotes
+-- Scelta del veicolo (tasti 1-5 o barra in basso) e azione della Gru (E dalla cabina).
+local selectRemote = Instance.new("RemoteEvent")
+selectRemote.Name = "SelectVehicle"
+selectRemote.Parent = remotes
+local actionRemote = Instance.new("RemoteEvent")
+actionRemote.Name = "Action"
+actionRemote.Parent = remotes
 remotes.Parent = ReplicatedStorage
 
 -- Il server manda solo la chiave del testo e i numeri: il client traduce.
@@ -51,7 +58,9 @@ end
 World.buildMap()
 Fill.init()
 Showroom.build()
-Carry.init(notify)
+Carry.init(notify, World.objects)
+Vehicles.onChange = Carry.dropAll
+Vehicles.onSit = Carry.onSit
 Relics.init(notify)
 Creature.init(notify, World.objects)
 Hole.init(notify, World.spawnChest, World.counterLabel, function()
@@ -85,24 +94,14 @@ World.startRespawn()
 
 -- Giocatori ----------------------------------------------------------------
 
--- La velocità di corsa dipende dal veicolo, che si vede intorno al giocatore.
-local function applySpeed(player: Player)
-	local data = PlayerData.get(player)
-	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-	if data and humanoid then
-		humanoid.WalkSpeed = Config.VEHICLES[data.vehicle].speed
-		if humanoid:GetAttribute("BucoVehicle") ~= data.vehicle or not (player.Character :: Model):FindFirstChild("BucoVeicolo") then
-			humanoid:SetAttribute("BucoVehicle", data.vehicle)
-			Vehicles.apply(player, data.vehicle)
-		end
-	end
-end
-
 local function onCharacter(player: Player, character: Model)
 	Carry.watchCharacter(character)
 	local humanoid = character:WaitForChild("Humanoid", 10) :: Humanoid?
 	if humanoid then
-		applySpeed(player)
+		character:WaitForChild("HumanoidRootPart", 10)
+		if PlayerData.get(player) then
+			Vehicles.onCharacter(player)
+		end
 		humanoid.Died:Connect(function()
 			Carry.drop(player)
 		end)
@@ -113,9 +112,8 @@ local function onPlayer(player: Player)
 	player.CameraMaxZoomDistance = Style.cameraMaxZoom
 	-- Con l'aspetto caricato l'altezza del personaggio è quella vera: rimettiamo il veicolo alla quota giusta.
 	player.CharacterAppearanceLoaded:Connect(function(character)
-		local data = PlayerData.get(player)
-		if data and character == player.Character then
-			Vehicles.apply(player, data.vehicle)
+		if PlayerData.get(player) and character == player.Character then
+			Vehicles.onCharacter(player)
 		end
 	end)
 	player.CharacterAdded:Connect(function(character)
@@ -128,7 +126,9 @@ local function onPlayer(player: Player)
 		task.spawn(onCharacter, player, player.Character)
 	end
 	PlayerData.load(player)
-	applySpeed(player)
+	if player.Character then
+		Vehicles.onCharacter(player)
+	end
 end
 
 Players.PlayerAdded:Connect(onPlayer)
@@ -137,13 +137,36 @@ for _, player in Players:GetPlayers() do
 	task.spawn(onPlayer, player)
 end
 Players.PlayerRemoving:Connect(function(player)
-	Carry.drop(player)
+	Carry.dropAll(player)
+	Vehicles.remove(player)
 end)
 
 -- Lancio e negozio -------------------------------------------------------------
 
 throwRemote.OnServerEvent:Connect(function(player)
 	Carry.throw(player)
+end)
+
+actionRemote.OnServerEvent:Connect(function(player)
+	Carry.action(player)
+end)
+
+-- Cambio veicolo: al massimo due volte al secondo (ogni cambio fa comparire un veicolo nuovo).
+local lastSelect: { [Player]: number } = {}
+selectRemote.OnServerEvent:Connect(function(player, level: any)
+	if type(level) ~= "number" or level ~= math.floor(level) then
+		return
+	end
+	if os.clock() - (lastSelect[player] or 0) < 0.5 then
+		return
+	end
+	lastSelect[player] = os.clock()
+	if level == Vehicles.level(player) and level >= 3 then
+		-- Stesso veicolo: lo richiami accanto a te.
+		Vehicles.recall(player)
+		return
+	end
+	Vehicles.select(player, level)
 end)
 
 -- Si compra un veicolo alla volta, in ordine. Il server controlla tutto.
@@ -164,7 +187,7 @@ buyRemote.OnServerInvoke = function(player: Player, level: any): boolean
 	end
 	PlayerData.removeCoins(player, price)
 	PlayerData.setVehicle(player, level)
-	applySpeed(player)
+	Vehicles.select(player, level)
 	notify(player, "bought", vehicle.id)
 	return true
 end
@@ -200,9 +223,9 @@ rebirthRemote.OnServerInvoke = function(player: Player): boolean
 		notify(player, "not_enough")
 		return false
 	end
-	Carry.drop(player)
+	Carry.dropAll(player)
 	PlayerData.rebirth(player)
-	applySpeed(player)
+	Vehicles.select(player, 1)
 	PlayerData.saveSoon(player)
 	notify(nil, "rebirth_done", player.DisplayName, data.rebirths)
 	return true
@@ -271,6 +294,11 @@ task.spawn(function()
 			local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 			if root and root.Position.Y < Config.SPIT_DEPTH then
 				Carry.drop(player)
+				local humanoid = (character :: Model):FindFirstChildOfClass("Humanoid")
+				if humanoid and humanoid.SeatPart then
+					humanoid.Sit = false
+					task.wait()
+				end
 				root.AssemblyLinearVelocity = Vector3.zero
 				root.CFrame = CFrame.new(Config.SPAWN_POSITION + Vector3.new(0, 4, 0))
 				notify(player, "spat_out")
@@ -326,9 +354,8 @@ if Config.TEST_MENU and RunService:IsStudio() then
 		if action == "coins" and type(value) == "number" then
 			PlayerData.addCoins(player, math.clamp(math.floor(value), 0, 10000000))
 		elseif action == "vehicle" and type(value) == "number" and Config.VEHICLES[value] then
-			Carry.drop(player)
 			PlayerData.setVehicle(player, value)
-			applySpeed(player)
+			Vehicles.select(player, value)
 		elseif action == "event" and (value == "Tesoro" or value == "Reperto" or value == "Creatura" or value == "Gettone") then
 			if value == "Creatura" and Creature.isOut() then
 				notify(player, "test_busy")
